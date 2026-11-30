@@ -2276,78 +2276,39 @@ showHistory("ALL");
   
   
 
-  if (u.user === "admin") {
-  var pendD = [];
-  var pendW = [];
+    if (u.user === "admin") {
+    el("admin").innerHTML =
+      '<div class="serif text-2xl mb-1">Admin Control</div>' +
+      '<div class="text-xs text-[#b7ad98] mb-4">Full system management</div>' +
 
-  all().forEach(function(p) {
-    (p.deps || []).forEach(function(d) {
-      if (d.st === "PENDING" || d.status === "PENDING") {
-        pendD.push({ user: p.user, d: d });
-      }
-    });
-    (p.wds || []).forEach(function(w) {
-      if (w.st === "PENDING" || w.status === "PENDING") {
-        pendW.push({ user: p.user, w: w });
-      }
-    });
-  });
+      '<div class="grid grid-cols-2 gap-2 mb-4" id="ad-stats">' +
+        '<div class="stat"><div class="text-[11px] text-[#b7ad98]">USERS</div><div id="ad-u-count" class="text-lg mt-1">—</div></div>' +
+        '<div class="stat"><div class="text-[11px] text-[#b7ad98]">PENDING D</div><div id="ad-d-count" class="text-lg mt-1">—</div></div>' +
+        '<div class="stat"><div class="text-[11px] text-[#b7ad98]">PENDING W</div><div id="ad-w-count" class="text-lg mt-1">—</div></div>' +
+        '<div class="stat"><div class="text-[11px] text-[#b7ad98]">TOTAL BAL</div><div id="ad-bal-sum" class="text-lg mt-1">—</div></div>' +
+      '</div>' +
 
-  el("admin").innerHTML =
-  '<div class="serif text-2xl mb-3">Admin Panel</div>' +
-  '<div class="serif text-xl mb-2">Pending Deposits</div>' +
-  (pendD.map(function(x) {
-    return '<div class="py-3 border-b border-white/10">' +
-      '<b>' + x.user + '</b> $' + money(x.d.amt) +
-      '<div class="text-xs break-all text-[#b7ad98]">' + (x.d.hash || '') + '</div>' +
-      '<button type="button" class="btn mt-2" onclick="adDep(\'' + x.user + '\',\'' + (x.d.hash||'') + '\',true)">Approve</button> ' +
-      '<button type="button" class="ghost mt-2" onclick="adDep(\'' + x.user + '\',\'' + (x.d.hash||'') + '\',false)">Reject</button>' +
-      '</div>';
-  }).join("") || '<div class="text-sm text-gray-400">No pending deposits</div>') +
+      '<div class="flex gap-2 mb-4 overflow-x-auto text-xs">' +
+        '<button class="btn px-3 py-2" onclick="adTab(\'users\')">Users</button>' +
+        '<button class="ghost px-3 py-2" onclick="adTab(\'deps\')">Deposits</button>' +
+        '<button class="ghost px-3 py-2" onclick="adTab(\'wds\')">Withdrawals</button>' +
+        '<button class="ghost px-3 py-2" onclick="adTab(\'support\')">Support</button>' +
+      '</div>' +
 
-  '<div class="serif text-xl mt-5 mb-2">Pending Withdrawals</div>' +
-  (pendW.map(function(x) {
-    var requestTime = Number(x.w.time || x.w.t || 0);
-    var requestDate = requestTime
-      ? new Date(requestTime).toLocaleDateString("en-IN", {
-          day:"2-digit",
-          month:"short",
-          year:"numeric"
-        })
-      : "Date unavailable";
+      '<div id="ad-panel-users">' +
+        '<input id="ad-search" placeholder="Search username / email / ref" class="mb-3" oninput="adRenderUsers()">' +
+        '<div id="ad-users-list" class="text-sm">Loading users...</div>' +
+      '</div>' +
 
-    var requestClock = requestTime
-      ? new Date(requestTime).toLocaleTimeString("en-IN", {
-          hour:"2-digit",
-          minute:"2-digit",
-          second:"2-digit",
-          hour12:true
-        })
-      : "Time unavailable";
+      '<div id="ad-panel-deps" class="hidden"></div>' +
+      '<div id="ad-panel-wds" class="hidden"></div>' +
+      '<div id="ad-panel-support" class="hidden">' +
+        '<div id="support-admin-list" class="text-sm text-[#b7ad98]">Loading messages...</div>' +
+      '</div>' +
 
-    var amount = Number(x.w.amt || 0);
-    var fee = Number(x.w.fee != null ? x.w.fee : amount * 0.15);
-    var net = Number(x.w.netAmount != null ? x.w.netAmount : amount - fee);
+      '<div id="ad-user-modal" class="hidden mt-4 card p-4" style="border:1px solid rgba(167,139,250,.35)"></div>';
 
-    return '<div class="py-3 border-b border-white/10">' +
-      '<b>' + x.user + '</b>' +
-      '<div>Withdrawal: $' + money(amount) + '</div>' +
-      '<div class="text-xs text-[#fbbf24]">Fee (15%): $' + money(fee) + '</div>' +
-      '<div class="text-sm font-semibold text-green-400">Net Payable: $' + money(net) + '</div>' +
-      '<div class="text-xs text-[#b7ad98] mt-2">Request Date: ' + requestDate + '</div>' +
-      '<div class="text-xs text-[#b7ad98]">Request Time: ' + requestClock + '</div>' +
-      '<div class="text-xs break-all text-[#b7ad98] mt-2">' + (x.w.addr || '') + '</div>' +
-      '<button class="btn mt-2" onclick="approveWd(\'' + x.user + '\',\'' + x.w.id + '\')">Mark Paid</button> ' +
-      '<button class="ghost mt-2" onclick="rejectWd(\'' + x.user + '\',\'' + x.w.id + '\')">Reject</button>' +
-      '</div>';
-  }).join("") || '<div class="text-sm text-gray-400">No pending withdrawals</div>') +
-    
-  '<div class="border-t border-white/10 mt-6 pt-5">' +
-  '<div class="serif text-2xl mb-3">Support Center</div>' +
-  '<div id="support-admin-list" class="text-sm text-[#b7ad98]">Loading messages...</div>' +
-  '</div>';
-  
-  loadSupportMessages();
+    adRefresh();
   }
 }
 
@@ -2739,7 +2700,8 @@ if(!hasSuccessfulDeposit && !p.amb.includes("REFERRAL_CHECKED")){
 
     if(u && u.user === user) u = await loadCloud(user);
 
-    paint();
+        paint();
+    if(u && u.user === "admin") adRefresh();
     pop("Deposit Approved","Deposit approved successfully." + rewardMsg);
   }else{
     d.st = "REJECTED";
@@ -2749,7 +2711,8 @@ if(!hasSuccessfulDeposit && !p.amb.includes("REFERRAL_CHECKED")){
 
     if(u && u.user === user) u = p;
 
-    paint();
+        paint();
+    if(u && u.user === "admin") adRefresh();
     pop("Deposit Rejected","Deposit request rejected.");
   }
 }
@@ -2879,7 +2842,8 @@ async function adWd(user, id, ok){
 
   if(u && u.user === user) u = load(user) || p;
 
-  paint();
+    paint();
+  if(u && u.user === "admin") adRefresh();
 
   pop(
     ok ? "Paid" : "Rejected",
@@ -2896,6 +2860,215 @@ function approveWd(user, id){
 
 function rejectWd(user, id){
   adWd(user, id, false);
+}
+  var _adUsers = [];
+
+async function adRefresh(){
+  if(!u || u.user !== "admin") return;
+  try{
+    _adUsers = await allCloud();
+  }catch(e){
+    _adUsers = all().filter(function(x){ return x && x.user && x.user !== "admin"; });
+  }
+  if(!_adUsers) _adUsers = [];
+  _adUsers = _adUsers.filter(function(x){ return x && x.user && x.user !== "admin"; });
+
+  var pendD = 0, pendW = 0, balSum = 0;
+  _adUsers.forEach(function(p){
+    balSum += Number(p.bal || 0);
+    (p.deps || []).forEach(function(d){
+      if((d.st || d.status) === "PENDING") pendD++;
+    });
+    (p.wds || []).forEach(function(w){
+      if((w.st || w.status) === "PENDING") pendW++;
+    });
+  });
+
+  if(el("ad-u-count")) el("ad-u-count").textContent = _adUsers.length;
+  if(el("ad-d-count")) el("ad-d-count").textContent = pendD;
+  if(el("ad-w-count")) el("ad-w-count").textContent = pendW;
+  if(el("ad-bal-sum")) el("ad-bal-sum").textContent = "$" + money(balSum);
+
+  adRenderUsers();
+  adRenderDeps();
+  adRenderWds();
+  loadSupportMessages();
+}
+
+function adTab(name){
+  ["users","deps","wds","support"].forEach(function(t){
+    var p = el("ad-panel-" + t);
+    if(p) p.classList.toggle("hidden", t !== name);
+  });
+}
+
+function adRenderUsers(){
+  var box = el("ad-users-list");
+  if(!box) return;
+  var q = (el("ad-search") && el("ad-search").value || "").toLowerCase().trim();
+  var list = _adUsers.filter(function(p){
+    if(!q) return true;
+    return (p.user || "").toLowerCase().indexOf(q) >= 0 ||
+           (p.email || "").toLowerCase().indexOf(q) >= 0 ||
+           (p.ref || "").toLowerCase().indexOf(q) >= 0 ||
+           (p.phone || "").toLowerCase().indexOf(q) >= 0;
+  });
+
+  if(!list.length){
+    box.innerHTML = '<div class="text-[#b7ad98]">No users found</div>';
+    return;
+  }
+
+  box.innerHTML = list.map(function(p){
+    var teamN = 0;
+    try{ teamN = downAll(p.ref).length; }catch(e){}
+    var actN = 0;
+    try{ actN = downAll(p.ref).filter(active).length; }catch(e){}
+    return '<div class="py-3 border-b border-white/10 flex items-center justify-between gap-2">' +
+      '<div>' +
+        '<div class="font-bold text-white">' + p.user + '</div>' +
+        '<div class="text-xs text-[#b7ad98]">Bal $' + money(p.bal) + ' · Earn $' + money(p.profit) + '</div>' +
+        '<div class="text-xs text-[#b7ad98]">Team ' + actN + '/' + teamN + ' · Ref ' + (p.ref || "-") + '</div>' +
+      '</div>' +
+      '<button class="btn px-3 py-1 text-xs" onclick="adOpenUser(\'' + p.user.replace(/'/g, "\\'") + '\')">Open</button>' +
+    '</div>';
+  }).join("");
+}
+
+function adRenderDeps(){
+  var box = el("ad-panel-deps");
+  if(!box) return;
+  var rows = [];
+  _adUsers.forEach(function(p){
+    (p.deps || []).forEach(function(d){
+      if((d.st || d.status) === "PENDING"){
+        rows.push({ user: p.user, d: d });
+      }
+    });
+  });
+  box.innerHTML = '<div class="serif text-xl mb-2">Pending Deposits</div>' +
+    (rows.map(function(x){
+      return '<div class="py-3 border-b border-white/10">' +
+        '<b>' + x.user + '</b> $' + money(x.d.amt) +
+        '<div class="text-xs break-all text-[#b7ad98]">' + (x.d.hash || "") + '</div>' +
+        '<button type="button" class="btn mt-2" onclick="adDep(\'' + x.user + '\',\'' + (x.d.hash || "") + '\',true)">Approve</button> ' +
+        '<button type="button" class="ghost mt-2" onclick="adDep(\'' + x.user + '\',\'' + (x.d.hash || "") + '\',false)">Reject</button>' +
+      '</div>';
+    }).join("") || '<div class="text-sm text-[#b7ad98]">No pending deposits</div>');
+}
+
+function adRenderWds(){
+  var box = el("ad-panel-wds");
+  if(!box) return;
+  var rows = [];
+  _adUsers.forEach(function(p){
+    (p.wds || []).forEach(function(w){
+      if((w.st || w.status) === "PENDING"){
+        rows.push({ user: p.user, w: w, bal: p.bal, profit: p.profit });
+      }
+    });
+  });
+  box.innerHTML = '<div class="serif text-xl mb-2">Pending Withdrawals</div>' +
+    (rows.map(function(x){
+      var amount = Number(x.w.amt || 0);
+      var fee = Number(x.w.fee != null ? x.w.fee : amount * 0.15);
+      var net = Number(x.w.netAmount != null ? x.w.netAmount : amount - fee);
+      var t = Number(x.w.time || x.w.t || 0);
+      var when = t ? new Date(t).toLocaleString("en-IN") : "-";
+      return '<div class="py-3 border-b border-white/10">' +
+        '<b>' + x.user + '</b>' +
+        '<div class="text-xs text-[#b7ad98]">Wallet $' + money(x.bal) + ' · Earn $' + money(x.profit) + '</div>' +
+        '<div>Withdraw: $' + money(amount) + '</div>' +
+        '<div class="text-xs text-[#fbbf24]">Fee: $' + money(fee) + '</div>' +
+        '<div class="text-sm text-green-400">Net: $' + money(net) + '</div>' +
+        '<div class="text-xs text-[#b7ad98]">' + when + '</div>' +
+        '<div class="text-xs break-all text-[#b7ad98]">' + (x.w.addr || "") + '</div>' +
+        '<button class="btn mt-2" onclick="approveWd(\'' + x.user + '\',\'' + x.w.id + '\')">Mark Paid</button> ' +
+        '<button class="ghost mt-2" onclick="rejectWd(\'' + x.user + '\',\'' + x.w.id + '\')">Reject</button>' +
+      '</div>';
+    }).join("") || '<div class="text-sm text-[#b7ad98]">No pending withdrawals</div>');
+}
+
+function adOpenUser(name){
+  var p = _adUsers.find(function(x){ return x.user === name; }) || load(name);
+  if(!p) return pop("Error", "User not found");
+
+  var team = [];
+  try{ team = downAll(p.ref); }catch(e){}
+  var act = team.filter(active);
+
+  var modal = el("ad-user-modal");
+  if(!modal) return;
+  modal.classList.remove("hidden");
+
+  modal.innerHTML =
+    '<div class="flex justify-between items-center mb-3">' +
+      '<div class="serif text-xl">' + p.user + '</div>' +
+      '<button class="ghost px-3 py-1" onclick="el(\'ad-user-modal\').classList.add(\'hidden\')">Close</button>' +
+    '</div>' +
+    '<div class="text-xs text-[#b7ad98] mb-3">Ref: ' + (p.ref || "-") + ' · Sponsor: ' + (p.sponsor || "-") + '</div>' +
+    '<div class="text-xs text-[#b7ad98] mb-3">Email: ' + (p.email || "-") + ' · Phone: ' + (p.phone || "-") + '</div>' +
+    '<div class="text-xs text-[#b7ad98] mb-4">Team Active/Total: ' + act.length + ' / ' + team.length + '</div>' +
+
+    '<label class="text-xs text-[#b7ad98]">Wallet Balance (bal)</label>' +
+    '<input id="ad-edit-bal" type="number" step="0.01" value="' + Number(p.bal || 0) + '" class="mb-2">' +
+
+    '<label class="text-xs text-[#b7ad98]">Earn (profit)</label>' +
+    '<input id="ad-edit-profit" type="number" step="0.01" value="' + Number(p.profit || 0) + '" class="mb-2">' +
+
+    '<label class="text-xs text-[#b7ad98]">Lock</label>' +
+    '<input id="ad-edit-lock" type="number" step="0.01" value="' + Number(p.lock || 0) + '" class="mb-2">' +
+
+    '<label class="text-xs text-[#b7ad98]">Base</label>' +
+    '<input id="ad-edit-base" type="number" step="0.01" value="' + Number(p.base || 0) + '" class="mb-2">' +
+
+    '<label class="text-xs text-[#b7ad98]">Withdraw Address</label>' +
+    '<input id="ad-edit-addr" value="' + (p.wdAddr || "").replace(/"/g, "&quot;") + '" class="mb-3">' +
+
+    '<button class="btn w-full mb-3" onclick="adSaveEdit(\'' + p.user.replace(/'/g, "\\'") + '\')">Save Changes</button>' +
+
+    '<div class="serif text-lg mb-2">Deposits</div>' +
+    '<div class="text-xs mb-3 max-h-40 overflow-auto">' +
+      ((p.deps || []).map(function(d){
+        return '<div class="py-1 border-b border-white/5">$' + money(d.amt) + ' · ' + (d.st || d.status || "") + ' · ' + (d.hash || "") + '</div>';
+      }).join("") || "No deposits") +
+    '</div>' +
+
+    '<div class="serif text-lg mb-2">Withdrawals</div>' +
+    '<div class="text-xs mb-3 max-h-40 overflow-auto">' +
+      ((p.wds || []).map(function(w){
+        return '<div class="py-1 border-b border-white/5">$' + money(w.amt) + ' · ' + (w.st || w.status || "") + '</div>';
+      }).join("") || "No withdrawals") +
+    '</div>' +
+
+    '<div class="serif text-lg mb-2">Direct Team</div>' +
+    '<div class="text-xs max-h-40 overflow-auto">' +
+      (team.filter(function(x){ return x.sponsor === p.ref; }).map(function(m){
+        return '<div class="py-1 border-b border-white/5">' + m.user + ' · Bal $' + money(m.bal) + ' · ' + (active(m) ? "Active" : "Inactive") + '</div>';
+      }).join("") || "No direct members") +
+    '</div>';
+}
+
+async function adSaveEdit(name){
+  var p = _adUsers.find(function(x){ return x.user === name; }) || load(name);
+  if(!p) return pop("Error", "User not found");
+
+  p.bal = Number(el("ad-edit-bal").value || 0);
+  p.profit = Number(el("ad-edit-profit").value || 0);
+  p.lock = Number(el("ad-edit-lock").value || 0);
+  p.base = Number(el("ad-edit-base").value || 0);
+  p.wdAddr = (el("ad-edit-addr").value || "").trim();
+
+  var ok = await save(p);
+  if(!ok) return pop("Save Failed", "Cloud update failed");
+
+  // refresh local cache
+  var i = _adUsers.findIndex(function(x){ return x.user === name; });
+  if(i >= 0) _adUsers[i] = p;
+
+  pop("Saved", name + " updated");
+  adRenderUsers();
+  adOpenUser(name);
 }
 function sendWdOtp(){
   if(!u){pop("Login","Please login first");return;}
