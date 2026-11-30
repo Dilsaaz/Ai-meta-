@@ -2597,9 +2597,10 @@ async function deposit(){
 
     // Send Telegram notification in background
     sb.functions.invoke("deposit-notify", {
-      body: {
-        hash: hash,
-        amount: amt
+  body: {
+    hash: hash,
+    amount: amt,
+    user: u.user
       }
     }).then(function(result){
       if(result.error || !result.data || !result.data.ok){
