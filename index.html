@@ -1169,8 +1169,8 @@ lastSalary: Number(res.data.last_salary || 0),
 ambCard: Number(res.data.amb_card || 0),
 incomes: res.data.incomes || [],
 salaryTier: Number(res.data.salary_tier || 0),
-salaryPay: Number(res.data.salary_pay || 0)
-        _achieve: res.data.achievement || null,
+salaryPay: Number(res.data.salary_pay || 0),
+_achieve: res.data.achievement || null,
 _achieveShown: res.data.achievement_shown === true
       };
       localStorage.setItem("mint_"+name, JSON.stringify(p));
