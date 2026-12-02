@@ -1170,6 +1170,8 @@ ambCard: Number(res.data.amb_card || 0),
 incomes: res.data.incomes || [],
 salaryTier: Number(res.data.salary_tier || 0),
 salaryPay: Number(res.data.salary_pay || 0)
+        _achieve: res.data.achievement || null,
+_achieveShown: res.data.achievement_shown === true
       };
       localStorage.setItem("mint_"+name, JSON.stringify(p));
       return p;
@@ -1212,6 +1214,8 @@ amb_card: p.ambCard || 0,
 incomes: p.incomes || [],
 salary_tier: p.salaryTier || 0,
 salary_pay: p.salaryPay || 0,
+    achievement: p._achieve || null,
+achievement_shown: p._achieveShown === true,
 ...(p.auth_user_id ? { auth_user_id: p.auth_user_id } : {})
   }).then(function(res){
     if(res.error){
@@ -1262,6 +1266,8 @@ ambCard: Number(r.amb_card || 0),
 incomes: r.incomes || [],
 salaryTier: Number(r.salary_tier || 0),
 salaryPay: Number(r.salary_pay || 0),
+      _achieve: r.achievement || null,
+_achieveShown: r.achievement_shown === true,    
 auth_user_id: r.auth_user_id || null   
    };
         localStorage.setItem("mint_"+p.user, JSON.stringify(p));
