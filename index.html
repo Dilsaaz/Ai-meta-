@@ -601,22 +601,22 @@ body{
      style="background:linear-gradient(110deg,#24113b,#10091d);border:1px solid rgba(192,132,252,.4);box-shadow:0 5px 20px rgba(124,58,237,.16)">
   <div>
     <div class="text-[10px] tracking-[2px] font-bold text-purple-300 mb-1">
-      <div id="salary-status" class="text-xs text-[#86efac] mb-2 hidden"></div>
-<div id="achieve-box" class="card p-4 mb-4 hidden" style="border:1px solid rgba(74,222,128,.35);background:rgba(74,222,128,.08)">
-  <div class="text-[11px] tracking-widest text-[#86efac] mb-1">ACHIEVEMENT</div>
-  <div id="achieve-msg" class="text-sm font-semibold"></div>
-</div>
       YOUR MEMBERSHIP RANK
     </div>
-    <div id="rank-name"
-         class="text-base font-extrabold text-white">
+    <div id="rank-name" class="text-base font-extrabold text-white">
       No Rank
     </div>
+    <div id="salary-status" class="text-xs text-[#86efac] mt-1 hidden"></div>
     <div class="text-[10px] text-purple-200 mt-1">
       Mintora Member Status
     </div>
   </div>
   <div class="text-3xl" style="color:#d8b4fe">♛</div>
+</div>
+
+<div id="achieve-box" class="card p-4 mb-4 hidden" style="border:1px solid rgba(74,222,128,.35);background:rgba(74,222,128,.08)">
+  <div class="text-[11px] tracking-widest text-[#86efac] mb-1">ACHIEVEMENT</div>
+  <div id="achieve-msg" class="text-sm font-semibold"></div>
 </div>
 
     </div>
@@ -2260,9 +2260,9 @@ function paint(){
   return businessVolume(u) >= item.volume ? item.name : found;
 },"No Rank");
 
-var rankBox = el("rank-display");
-if(rankBox){
-  rankBox.textContent = "Rank: " + rankLabel;
+var rankNameBox = el("rank-name");
+if(rankNameBox){
+  rankNameBox.textContent = rankLabel;
 }
   // Salary status near rank
 var salBox = el("salary-status");
@@ -2349,7 +2349,16 @@ el("teamview").innerHTML = teamHtml;
     time: Number(w.time || w.t || 0)
   });
 });
-
+(u.incomes || []).forEach(function(x){
+  transactions.push({
+    type: x.type || "Income",
+    amount: Number(x.amount || 0),
+    fee: 0,
+    netAmount: Number(x.amount || 0),
+    status: x.status || "SUCCESSFUL",
+    time: Number(x.time || 0)
+  });
+});
 transactions.sort(function(a,b){
   return b.time - a.time;
 });
