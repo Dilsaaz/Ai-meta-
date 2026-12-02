@@ -594,7 +594,8 @@ body{
     <div class="grid grid-cols-3 gap-3 mb-4">
       <div class="stat"><div class="text-[11px] text-[#b7ad98] tracking-wider">BALANCE</div><div id="bal" class="text-xl mt-1 gold">$0.00</div></div>
       <div class="stat"><div class="text-[11px] text-[#b7ad98] tracking-wider">EARN</div><div id="profit" class="text-xl mt-1">$0</div></div>
-      <div class="stat"><div class="text-[11px] text-[#b7ad98] tracking-wider">TEAM</div><div id="team" class="text-xl mt-1">0 / 0</div></div>
+    <div class="stat"><div class="text-[11px] text-[#b7ad98] tracking-wider">TEAM</div><div id="team" class="text-xl mt-1">0 / 0</div></div>
+    </div>
   
 <div id="rank-display"
      class="mb-4 mt-3 flex items-center justify-between rounded-2xl px-4 py-3"
@@ -2564,8 +2565,8 @@ var isIncome = x.type === "Salary" || x.type === "Team Reward" || x.type === "Ra
     var amount = Number(x.amount || 0);
 
     var fee = Number(
-      x.fee != null ? x.fee : (isDeposit ? 0 : amount * 0.15)
-    );
+  x.fee != null ? x.fee : (isDeposit || isIncome ? 0 : amount * 0.15)
+);
 
     var netAmount = Number(
       x.netAmount != null ? x.netAmount : (amount - fee)
