@@ -601,6 +601,11 @@ body{
      style="background:linear-gradient(110deg,#24113b,#10091d);border:1px solid rgba(192,132,252,.4);box-shadow:0 5px 20px rgba(124,58,237,.16)">
   <div>
     <div class="text-[10px] tracking-[2px] font-bold text-purple-300 mb-1">
+      <div id="salary-status" class="text-xs text-[#86efac] mb-2 hidden"></div>
+<div id="achieve-box" class="card p-4 mb-4 hidden" style="border:1px solid rgba(74,222,128,.35);background:rgba(74,222,128,.08)">
+  <div class="text-[11px] tracking-widest text-[#86efac] mb-1">ACHIEVEMENT</div>
+  <div id="achieve-msg" class="text-sm font-semibold"></div>
+</div>
       YOUR MEMBERSHIP RANK
     </div>
     <div id="rank-name"
@@ -1149,7 +1154,10 @@ async function loadCloud(name){
         nextTrade: Number(res.data.next_trade || 0),
         scratchDay: res.data.scratch_day || "",
 lastSalary: Number(res.data.last_salary || 0),
-ambCard: Number(res.data.amb_card || 0)
+ambCard: Number(res.data.amb_card || 0),
+incomes: res.data.incomes || [],
+salaryTier: Number(res.data.salary_tier || 0),
+salaryPay: Number(res.data.salary_pay || 0)
       };
       localStorage.setItem("mint_"+name, JSON.stringify(p));
       return p;
@@ -1188,8 +1196,11 @@ function save(p){
     next_trade: p.nextTrade || 0,
     scratch_day: p.scratchDay || "",
     last_salary: p.lastSalary || 0,
-    amb_card: p.ambCard || 0,
-    ...(p.auth_user_id ? { auth_user_id: p.auth_user_id } : {})
+amb_card: p.ambCard || 0,
+incomes: p.incomes || [],
+salary_tier: p.salaryTier || 0,
+salary_pay: p.salaryPay || 0,
+...(p.auth_user_id ? { auth_user_id: p.auth_user_id } : {})
   }).then(function(res){
     if(res.error){
       console.error("Supabase save failed:", res.error);
@@ -1234,9 +1245,13 @@ async function allCloud(){
           amb: r.amb || [],
           nextTrade: Number(r.next_trade || 0),
 scratchDay: r.scratch_day || "",
-lastSalary: Number(r.last_salary || 0),
-ambCard: Number(r.amb_card || 0),auth_user_id: r.auth_user_id || null
-        };
+       lastSalary: Number(r.last_salary || 0),
+ambCard: Number(r.amb_card || 0),
+incomes: r.incomes || [],
+salaryTier: Number(r.salary_tier || 0),
+salaryPay: Number(r.salary_pay || 0),
+auth_user_id: r.auth_user_id || null   
+   };
         localStorage.setItem("mint_"+p.user, JSON.stringify(p));
         return p;
       });
@@ -1702,57 +1717,111 @@ function processIncomes(p){
   if(!p || !p.user || p.user === "admin") return null;
 
   if(!Array.isArray(p.amb)) p.amb = [];
+  if(!Array.isArray(p.incomes)) p.incomes = [];
 
   var team = totalTeam(p);
   var teamCount = team.length;
   var volume = businessVolume(p);
   var changed = false;
   var now = Date.now();
+  var newlyUnlocked = []; // popup + box ke liye
 
+  function addIncome(type, amount, note){
+    amount = Number((Number(amount) || 0).toFixed(2));
+    if(amount <= 0) return;
+    p.profit = Number((Number(p.profit || 0) + amount).toFixed(2));
+    p.incomes.unshift({
+      type: type,
+      amount: amount,
+      note: note || "",
+      time: now,
+      status: "SUCCESSFUL"
+    });
+    if(p.incomes.length > 100) p.incomes = p.incomes.slice(0, 100);
+    changed = true;
+  }
+
+  // TEAM REWARDS (one-time)
   TEAM_REWARDS.forEach(function(item){
     var key = "TEAM:" + item.members;
     if(teamCount >= item.members && !p.amb.includes(key)){
-      p.profit = Number((Number(p.profit || 0) + item.pay).toFixed(2));
       p.amb.push(key);
-      changed = true;
+      addIncome("Team Reward", item.pay, item.members + " members target");
+      newlyUnlocked.push({
+        kind: "reward",
+        title: "Team Reward Unlocked",
+        msg: item.members + " members complete! Reward $" + item.pay + " added to Earn."
+      });
     }
   });
 
+  // RANK REWARDS (one-time by volume)
   var currentRank = "No Rank";
-
   RANK_REWARDS.forEach(function(item){
     var key = "RANK:" + item.volume;
-
     if(volume >= item.volume){
       currentRank = item.name;
-
       if(!p.amb.includes(key)){
-        p.profit = Number((Number(p.profit || 0) + item.pay).toFixed(2));
         p.amb.push(key);
-        changed = true;
+        addIncome("Rank Reward", item.pay, item.name + " rank");
+        newlyUnlocked.push({
+          kind: "reward",
+          title: "Rank Achieved",
+          msg: item.name + " unlocked! Reward $" + item.pay + " added to Earn."
+        });
       }
     }
   });
-
   p.rankName = currentRank;
 
+  // SALARY TIERS
   var salaryTier = null;
-
   SALARY_TIERS.forEach(function(item){
     if(teamCount >= item.members) salaryTier = item;
   });
 
   if(salaryTier){
-    if(!Number(p.lastSalary || 0)){
+    var salKey = "SALARY_ACTIVE:" + salaryTier.members;
+
+    // pehli baar is tier pe salary active
+    if(!p.amb.includes(salKey)){
+      p.amb.push(salKey);
       p.lastSalary = now;
       p.salaryTier = salaryTier.members;
+      p.salaryPay = salaryTier.pay;
       changed = true;
-    }else if(now - Number(p.lastSalary) >= 15 * 86400000){
-      p.profit = Number((Number(p.profit || 0) + salaryTier.pay).toFixed(2));
-      p.lastSalary = now;
-      p.salaryTier = salaryTier.members;
-      changed = true;
+      newlyUnlocked.push({
+        kind: "salary",
+        title: "Salary Activated",
+        msg: salaryTier.members + " members target complete! Salary Active: $" + salaryTier.pay + " (every 15 days to Earn)."
+      });
     }
+
+    // 15 din baad salary credit
+    if(Number(p.lastSalary || 0) && (now - Number(p.lastSalary) >= 15 * 86400000)){
+      addIncome("Salary", salaryTier.pay, salaryTier.members + " members tier");
+      p.lastSalary = now;
+      p.salaryTier = salaryTier.members;
+      p.salaryPay = salaryTier.pay;
+      newlyUnlocked.push({
+        kind: "salary",
+        title: "Salary Credited",
+        msg: "Salary $" + salaryTier.pay + " added to Earn."
+      });
+    } else {
+      p.salaryTier = salaryTier.members;
+      p.salaryPay = salaryTier.pay;
+    }
+  } else {
+    p.salaryTier = 0;
+    p.salaryPay = 0;
+  }
+
+  // one-time popup / box data (sirf naye unlock par)
+  if(newlyUnlocked.length){
+    p._achieve = newlyUnlocked[newlyUnlocked.length - 1]; // latest
+    p._achieveShown = false;
+    changed = true;
   }
 
   if(changed) save(p);
@@ -2195,6 +2264,32 @@ var rankBox = el("rank-display");
 if(rankBox){
   rankBox.textContent = "Rank: " + rankLabel;
 }
+  // Salary status near rank
+var salBox = el("salary-status");
+if(salBox){
+  var salPay = Number(u.salaryPay || 0);
+  if(salPay > 0){
+    salBox.classList.remove("hidden");
+    salBox.textContent = "Salary Active · $" + money(salPay);
+  } else {
+    salBox.classList.add("hidden");
+    salBox.textContent = "";
+  }
+}
+
+// One-time achievement box + popup
+var achBox = el("achieve-box");
+var achMsg = el("achieve-msg");
+if(achBox && achMsg && u._achieve && !u._achieveShown){
+  achBox.classList.remove("hidden");
+  achMsg.textContent = u._achieve.msg || "";
+  pop(u._achieve.title || "Congratulations", u._achieve.msg || "Target completed!");
+  u._achieveShown = true;
+  save(u);
+} else if(achBox && u._achieveShown){
+  // box ek baar dikhane ke baad hide (chaaho to rehne do)
+  achBox.classList.add("hidden");
+}
   el("home-ref").textContent=u.ref||"";
   el("home-link").textContent=location.origin+location.pathname+"?ref="+(u.ref||"");
   if(el("set-email"))el("set-email").value=u.email||"";
@@ -2456,6 +2551,7 @@ function showHistory(filter){
       : "Date unavailable";
 
     var isDeposit = x.type === "Deposit";
+var isIncome = x.type === "Salary" || x.type === "Team Reward" || x.type === "Rank Reward" || x.type === "Income";
     var amount = Number(x.amount || 0);
 
     var fee = Number(
@@ -2477,9 +2573,9 @@ function showHistory(filter){
 
     return '<div class="flex items-center justify-between gap-3 p-3 mb-2 rounded-xl" style="background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08)">' +
       '<div class="flex items-center gap-3 min-w-0">' +
-        '<div class="w-10 h-10 rounded-full flex items-center justify-center" style="background:rgba(255,255,255,.07);color:'+(isDeposit?'#4ade80':'#fbbf24')+'">' +
-          (isDeposit ? '↓' : '↑') +
-        '</div>' +
+ '<div class="w-10 h-10 rounded-full flex items-center justify-center" style="background:rgba(255,255,255,.07);color:'+(isDeposit || isIncome ? '#4ade80' : '#fbbf24')+'">' +
+  (isDeposit || isIncome ? '↓' : '↑') +
+'</div>' +
         '<div class="min-w-0">' +
           '<div class="font-semibold">'+x.type+'</div>' +
           '<div class="text-xs text-[#b7ad98] mt-1">'+date+'</div>' +
@@ -2487,11 +2583,11 @@ function showHistory(filter){
         '</div>' +
       '</div>' +
       '<div class="text-right whitespace-nowrap">' +
-        '<div class="font-semibold">'+(isDeposit?'+':'-')+'$'+money(amount)+'</div>' +
-        (!isDeposit
-          ? '<div class="text-xs text-[#fbbf24] mt-1">Fee (15%): $'+money(fee)+'</div>' +
-            '<div class="text-xs text-[#b7ad98] mt-1">Net: $'+money(netAmount)+'</div>'
-          : '') +
+ '<div class="font-semibold">'+(isDeposit || isIncome ? '+' : '-')+'$'+money(amount)+'</div>' +
+     (!isDeposit && !isIncome
+  ? '<div class="text-xs text-[#fbbf24] mt-1">Fee (15%): $'+money(fee)+'</div>' +
+    '<div class="text-xs text-[#b7ad98] mt-1">Net: $'+money(netAmount)+'</div>'
+  : '') +
       '</div>' +
     '</div>';
   }).join("");
