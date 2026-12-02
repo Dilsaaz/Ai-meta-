@@ -1766,10 +1766,11 @@ function processIncomes(p){
       p.amb.push(key);
       addIncome("Team Reward", item.pay, item.members + " members target");
       newlyUnlocked.push({
-        kind: "reward",
-        title: "Team Reward Unlocked",
-        msg: item.members + " members complete! Reward $" + item.pay + " added to Earn."
-      });
+  id: key,
+  kind: "reward",
+  title: "Team Reward Unlocked",
+  msg: item.members + " members complete! Reward $" + item.pay + " added to Earn."
+});
     }
   });
 
@@ -1783,10 +1784,11 @@ function processIncomes(p){
         p.amb.push(key);
         addIncome("Rank Reward", item.pay, item.name + " rank");
         newlyUnlocked.push({
-          kind: "reward",
-          title: "Rank Achieved",
-          msg: item.name + " unlocked! Reward $" + item.pay + " added to Earn."
-        });
+  id: key,
+  kind: "reward",
+  title: "Rank Achieved",
+  msg: item.name + " unlocked! Reward $" + item.pay + " added to Earn."
+});
       }
     }
   });
@@ -1809,10 +1811,11 @@ function processIncomes(p){
       p.salaryPay = salaryTier.pay;
       changed = true;
       newlyUnlocked.push({
-        kind: "salary",
-        title: "Salary Activated",
-        msg: salaryTier.members + " members target complete! Salary Active: $" + salaryTier.pay + " (every 15 days to Earn)."
-      });
+  id: salKey,
+  kind: "salary",
+  title: "Salary Activated",
+  msg: salaryTier.members + " members target complete! Salary Active: $" + salaryTier.pay + " (every 15 days to Earn)."
+});
     }
 
     // 15 din baad salary credit
@@ -1821,11 +1824,13 @@ function processIncomes(p){
       p.lastSalary = now;
       p.salaryTier = salaryTier.members;
       p.salaryPay = salaryTier.pay;
-      newlyUnlocked.push({
-        kind: "salary",
-        title: "Salary Credited",
-        msg: "Salary $" + salaryTier.pay + " added to Earn."
-      });
+      var payId = "SALARY_PAY:" + salaryTier.members + ":" + new Date().toISOString().slice(0,10);
+newlyUnlocked.push({
+  id: payId,
+  kind: "salary",
+  title: "Salary Credited",
+  msg: "Salary $" + salaryTier.pay + " added to Earn."
+});
     } else {
       p.salaryTier = salaryTier.members;
       p.salaryPay = salaryTier.pay;
@@ -1835,15 +1840,21 @@ function processIncomes(p){
     p.salaryPay = 0;
   }
 
-  // one-time popup / box data (sirf naye unlock par)
+  // one-time popup — sirf jab pehle show na hua ho
   if(newlyUnlocked.length){
-    p._achieve = newlyUnlocked[newlyUnlocked.length - 1]; // latest
-    p._achieveShown = false;
-    changed = true;
+    var latest = newlyUnlocked[newlyUnlocked.length - 1];
+    var seenKey = "SEEN:" + (latest.id || latest.title || "");
+    if(latest.id && !p.amb.includes(seenKey)){
+      p._achieve = latest;
+      changed = true;
+    } else if(!latest.id){
+      // fallback
+      p._achieve = latest;
+      changed = true;
+    }
   }
 
   if(changed) save(p);
-
   return {
     team: teamCount,
     volume: volume,
@@ -2295,17 +2306,24 @@ if(salBox){
   }
 }
 
-// One-time achievement box + popup
+// One-time achievement box + popup (sirf ek baar)
 var achBox = el("achieve-box");
 var achMsg = el("achieve-msg");
-if(achBox && achMsg && u._achieve && !u._achieveShown){
-  achBox.classList.remove("hidden");
-  achMsg.textContent = u._achieve.msg || "";
-  pop(u._achieve.title || "Congratulations", u._achieve.msg || "Target completed!");
-  u._achieveShown = true;
-  save(u);
-} else if(achBox && u._achieveShown){
-  // box ek baar dikhane ke baad hide (chaaho to rehne do)
+if(achBox && achMsg && u._achieve && u._achieve.id){
+  if(!Array.isArray(u.amb)) u.amb = [];
+  var seenKey = "SEEN:" + u._achieve.id;
+  if(!u.amb.includes(seenKey)){
+    achBox.classList.remove("hidden");
+    achMsg.textContent = u._achieve.msg || "";
+    pop(u._achieve.title || "Congratulations", u._achieve.msg || "Target completed!");
+    u.amb.push(seenKey);
+    u._achieve = null;
+    save(u);
+  } else {
+    u._achieve = null;
+    achBox.classList.add("hidden");
+  }
+} else if(achBox){
   achBox.classList.add("hidden");
 }
   el("home-ref").textContent=u.ref||"";
