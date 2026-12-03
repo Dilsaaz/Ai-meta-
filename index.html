@@ -844,8 +844,8 @@ body{
     <input
       id="dep-amt"
       type="number"
-      min="100"
-      placeholder="Minimum 100 USDT"
+      min="50"
+      placeholder="Minimum 50 USDT"
       class="mb-5"
     />
 
@@ -2700,8 +2700,8 @@ async function deposit(){
     var amt = Number(el("dep-amt").value);
     var hash = el("dep-hash").value.trim();
 
-    if(amt < 100){
-      pop("Minimum","Deposit at least $100");
+    if(amt < 50){
+      pop("Minimum","Deposit at least $50");
       return;
     }
 
