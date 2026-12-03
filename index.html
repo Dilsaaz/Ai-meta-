@@ -1853,8 +1853,8 @@ newlyUnlocked.push({
     }
   }
 
-  if(changed) save(p);
-  return {
+  if(changed) p._savePromise = save(p);
+return {
     team: teamCount,
     volume: volume,
     rank: currentRank,
@@ -2165,6 +2165,8 @@ async function doLogin(){
         u = Object.assign({}, data.user, { user: data.user.user_name });
         localStorage.setItem("mint_session", u.user);
         processIncomes(u);
+        if(u._savePromise) await u._savePromise;
+delete u._savePromise;
 
         var remaining = Math.max(0, 900 - (Date.now() - spinStart));
         setTimeout(function(){
@@ -2185,6 +2187,8 @@ async function doLogin(){
       u = p;
       localStorage.setItem("mint_session", u.user);
       processIncomes(u);
+      if(u._savePromise) await u._savePromise;
+delete u._savePromise;
 
       var remaining2 = Math.max(0, 900 - (Date.now() - spinStart));
       setTimeout(function(){
