@@ -2440,6 +2440,11 @@ if(rankNameBox){
   // Salary status near rank
 var salBox = el("salary-status");
   paintRewardTrack();
+if(!window._rtTimer){
+  window._rtTimer = setInterval(function(){
+    if(u && el("rt-salary-countdown")) paintRewardTrack();
+  }, 60000);
+}
 if(salBox){
   var salPay = Number(u.salaryPay || 0);
   if(salPay > 0){
