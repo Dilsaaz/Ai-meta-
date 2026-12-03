@@ -2278,6 +2278,7 @@ function paint(){
   var act=allTeam.filter(active), ina=allTeam.filter(function(x){return !active(x)});
   el("bal").textContent="$"+money(u.bal);
   el("profit").textContent="$"+money(u.profit);
+  if(el("wd-earn")) el("wd-earn").textContent = "$" + money(u.profit);
   if(el("trade-msg") && u.nextTrade && Date.now() < u.nextTrade){
   var left = Math.ceil((u.nextTrade - Date.now()) / 1000);
   var h = Math.floor(left / 3600);
