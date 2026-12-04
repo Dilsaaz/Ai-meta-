@@ -739,7 +739,82 @@ body{
 
 
     </div>
+<!-- PREMIUM REWARDS PAGE -->
+<div id="rewards" class="hidden">
 
+  <!-- SALARY OVERVIEW -->
+  <div class="card p-5 mb-4"
+       style="background:radial-gradient(ellipse at top right,rgba(168,85,247,.2),transparent 55%),linear-gradient(145deg,#1b0b30,#090611);border:1px solid rgba(192,132,252,.4);border-radius:24px">
+
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <div class="text-[10px] tracking-[2px] text-purple-300">
+          YOUR SALARY OVERVIEW
+        </div>
+        <div class="serif text-2xl text-white mt-1">
+          Active Salary
+        </div>
+      </div>
+      <div class="text-3xl">👑</div>
+    </div>
+
+    <div id="rt-salary-box">
+      <div class="text-sm text-purple-200">
+        No active salary yet
+      </div>
+    </div>
+
+    <div class="mt-4 rounded-xl p-3"
+         style="background:rgba(168,85,247,.10);border:1px solid rgba(192,132,252,.2)">
+      <div class="text-[10px] tracking-widest text-purple-300 mb-2">
+        NEXT SALARY PAYMENT
+      </div>
+      <div id="rt-salary-countdown"
+           class="text-xl font-bold text-white">
+        --
+      </div>
+    </div>
+  </div>
+
+  <!-- NEXT ACHIEVEMENT -->
+  <div class="card p-5 mb-4">
+    <div class="text-[10px] tracking-[2px] text-purple-300 mb-2">
+      NEXT ACHIEVEMENT
+    </div>
+    <div id="rt-next-target"
+         class="text-lg font-bold text-white">
+      Loading next target...
+    </div>
+
+    <div class="mt-4 h-3 rounded-full overflow-hidden"
+         style="background:#211432">
+      <div id="rt-next-progress"
+           class="h-full rounded-full"
+           style="width:0%;background:linear-gradient(90deg,#7c3aed,#c084fc)">
+      </div>
+    </div>
+  </div>
+
+  <!-- ALL REWARDS -->
+  <div class="card p-5">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <div class="serif text-2xl text-white">Rewards & Achievements</div>
+        <div class="text-xs text-purple-300 mt-1">
+          Track your platform reward milestones
+        </div>
+      </div>
+      <div class="text-2xl">🏆</div>
+    </div>
+
+    <div id="rt-list">
+      <div class="text-sm text-purple-200 text-center py-4">
+        Loading rewards...
+      </div>
+    </div>
+  </div>
+
+</div>
 <!-- PREMIUM DEPOSIT PAGE -->
 <div id="deposit" class="hidden">
 
