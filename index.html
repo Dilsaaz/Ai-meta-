@@ -1128,6 +1128,9 @@ body{
 </button>
     <button class="navitem" onclick="tab('ref',this)"><span class="ic">◎</span> Referral</button>
     <button class="navitem" onclick="tab('teamview',this)"><span class="ic">☰</span> Team</button>
+    <button class="navitem" onclick="tab('rewards',this)">
+  <span class="ic">🏆</span> Rewards & Achievements
+</button>
     <button class="navitem" onclick="tab('settings',this)"><span class="ic">⚙</span> Settings</button>
     <button class="navitem" onclick="tab('support',this);loadMySupport()">
   <span class="ic">✉</span> Support Center
@@ -1795,109 +1798,221 @@ function businessVolume(p){
     return total + deposits;
   }, 0);
 }
+
 function paintRewardTrack(){
   if(!u) return;
 
   var teamCount = 0;
   try{
-    teamCount = (typeof totalTeam === "function") ? totalTeam(u) : (downAll(u.ref||"").length || 0);
+    teamCount = (typeof totalTeam === "function")
+      ? totalTeam(u)
+      : downAll(u.ref || "").length;
   }catch(e){ teamCount = 0; }
 
   var volume = 0;
   try{ volume = businessVolume(u) || 0; }catch(e){ volume = 0; }
 
-  var salBox = el("rt-salary-box");
+  var amb = Array.isArray(u.amb) ? u.amb : [];
   var salPay = Number(u.salaryPay || 0);
+  var salTier = Number(u.salaryTier || 0);
   var lastSal = Number(u.lastSalary || 0);
+
+  // SALARY OVERVIEW
+  var salBox = el("rt-salary-box");
 
   if(salBox){
     if(salPay > 0 && lastSal > 0){
-      salBox.classList.remove("hidden");
-      if(el("rt-salary-pay")) el("rt-salary-pay").textContent = "$" + money(salPay);
-
       var nextAt = lastSal + (15 * 86400000);
       var leftMs = nextAt - Date.now();
+      var salaryDate = u.salaryStartedAt
+        ? new Date(u.salaryStartedAt).toLocaleDateString("en-IN")
+        : "Not available";
+
+      salBox.innerHTML =
+        '<div class="text-3xl font-extrabold text-white">$' +
+        money(salPay) +
+        '<span class="text-xs text-purple-300 font-normal"> / 15 days</span></div>' +
+        '<div class="text-xs text-purple-200 mt-2">Active salary · ' +
+        salTier + ' members tier</div>' +
+        '<div class="text-xs text-gray-400 mt-2">Started: ' +
+        salaryDate + '</div>';
+
       var cd = el("rt-salary-countdown");
+
       if(cd){
         if(leftMs <= 0){
-          cd.textContent = "Due now";
-        } else {
+          cd.textContent = "Payment due";
+        }else{
           var days = Math.floor(leftMs / 86400000);
           var hours = Math.floor((leftMs % 86400000) / 3600000);
           var mins = Math.floor((leftMs % 3600000) / 60000);
-          if(days > 0) cd.textContent = days + "d " + hours + "h left";
-          else if(hours > 0) cd.textContent = hours + "h " + mins + "m left";
-          else cd.textContent = mins + "m left";
+
+          cd.textContent = days > 0
+            ? days + "d " + hours + "h left"
+            : hours > 0
+              ? hours + "h " + mins + "m left"
+              : mins + "m left";
         }
       }
-    } else {
-      salBox.classList.add("hidden");
+    }else{
+      salBox.innerHTML =
+        '<div class="text-sm text-purple-200">No active salary yet</div>';
+      
+      if(el("rt-salary-countdown")){
+        el("rt-salary-countdown").textContent = "Not activated";
+      }
     }
   }
 
-  // Next incomplete target
-  var nextMsg = "All salary tiers complete";
-  var nextProg = "";
-  var nextFound = null;
+  // NEXT ACHIEVEMENT
+  var next = null;
 
   (SALARY_TIERS || []).forEach(function(item){
-    if(!nextFound && teamCount < item.members){
-      nextFound = item;
-      nextMsg = item.members + " members → Salary $" + item.pay + " / 15 days";
-      nextProg = "Team: " + teamCount + " / " + item.members + "  ·  " + (item.members - teamCount) + " more needed";
+    if(!next && teamCount < item.members){
+      next = {
+        title: item.members + " members → Salary $" + item.pay,
+        current: teamCount,
+        target: item.members,
+        detail: "Salary target"
+      };
     }
   });
 
-  if(!nextFound){
-    (TEAM_REWARDS || []).forEach(function(item){
-      var key = "TEAM:" + item.members;
-      if(!nextFound && teamCount < item.members && !(u.amb||[]).includes(key)){
-        nextFound = item;
-        nextMsg = item.members + " members → One-time Reward $" + item.pay;
-        nextProg = "Team: " + teamCount + " / " + item.members + "  ·  " + (item.members - teamCount) + " more needed";
-      }
-    });
+  (TEAM_REWARDS || []).forEach(function(item){
+    var key = "TEAM:" + item.members;
+
+    if(!next && !amb.includes(key) && teamCount < item.members){
+      next = {
+        title: item.members + " members → Team Reward $" + item.pay,
+        current: teamCount,
+        target: item.members,
+        detail: "Team reward target"
+      };
+    }
+  });
+
+  (RANK_REWARDS || []).forEach(function(item){
+    var key = "RANK:" + item.volume;
+
+    if(!next && !amb.includes(key) && volume < item.volume){
+      next = {
+        title: item.name + " → Business Volume Reward $" + item.pay,
+        current: volume,
+        target: item.volume,
+        detail: "Business volume target"
+      };
+    }
+  });
+
+  if(el("rt-next-target")){
+    el("rt-next-target").textContent = next
+      ? next.title + " · " + next.current + " / " + next.target
+      : "All configured targets reached";
   }
 
-  if(el("rt-next-target")) el("rt-next-target").textContent = nextMsg;
-  if(el("rt-next-progress")) el("rt-next-progress").textContent = nextProg;
+  if(el("rt-next-progress")){
+    var percent = next && next.target > 0
+      ? Math.min(100, (next.current / next.target) * 100)
+      : 100;
 
-  // Full list
+    el("rt-next-progress").style.width = percent + "%";
+  }
+
+  // REWARD LIST
   var list = el("rt-list");
   if(!list) return;
 
   var html = "";
 
+  function heading(title, subtitle){
+    html +=
+      '<div class="pt-5 pb-2">' +
+        '<div class="text-sm font-bold text-purple-200">' + title + '</div>' +
+        '<div class="text-[10px] text-gray-500 mt-1">' + subtitle + '</div>' +
+      '</div>';
+  }
+
+  function rewardRow(title, amount, progress, status, color){
+    var pct = Math.min(100, Math.max(0, progress));
+
+    html +=
+      '<div class="rounded-xl p-3 mb-3" ' +
+      'style="background:rgba(168,85,247,.07);border:1px solid rgba(192,132,252,.15)">' +
+        '<div class="flex justify-between items-center gap-2">' +
+          '<div class="text-sm text-white">' + title + '</div>' +
+          '<div class="text-xs font-bold whitespace-nowrap" style="color:' +
+          color + '">' + status + '</div>' +
+        '</div>' +
+        '<div class="text-xs text-purple-300 mt-2">' + amount + '</div>' +
+        '<div class="h-2 rounded-full mt-3 overflow-hidden" style="background:#241532">' +
+          '<div class="h-full rounded-full" style="width:' + pct +
+          '%;background:linear-gradient(90deg,#7c3aed,#c084fc)"></div>' +
+        '</div>' +
+        '<div class="text-[10px] text-gray-500 mt-1">' +
+          pct.toFixed(0) + '% progress' +
+        '</div>' +
+      '</div>';
+  }
+
+  // SALARY REWARDS
+  heading("👑 Salary Rewards", "Team milestone based salary tiers");
+
   (SALARY_TIERS || []).forEach(function(item){
-    var done = teamCount >= item.members;
-    var active = salPay > 0 && Number(u.salaryTier||0) === item.members;
-    var status = active ? "ACTIVE" : (done ? "UNLOCKED" : "LOCKED");
-    var color = active ? "#86efac" : (done ? "#c4b5fd" : "#6b7280");
-    html += '<div class="flex justify-between items-center py-2 border-b border-white/5">' +
-      '<div><span style="color:'+color+'">●</span> '+item.members+' members · Salary $'+item.pay+'</div>' +
-      '<div class="text-[10px]" style="color:'+color+'">'+status+'</div></div>';
+    var active = salPay > 0 && salTier === item.members;
+    var reached = teamCount >= item.members;
+    var status = active ? "ACTIVE" : reached ? "UNLOCKED" : "LOCKED";
+    var color = active ? "#86efac" : reached ? "#c4b5fd" : "#9ca3af";
+
+    rewardRow(
+      item.members + " Members",
+      "$" + item.pay + " / 15 days",
+      (teamCount / item.members) * 100,
+      status,
+      color
+    );
   });
+
+  // TEAM REWARDS
+  heading("🤝 Team Rewards", "One-time team milestone rewards");
 
   (TEAM_REWARDS || []).forEach(function(item){
     var key = "TEAM:" + item.members;
-    var done = (u.amb||[]).includes(key) || teamCount >= item.members;
-    var color = done ? "#c4b5fd" : "#6b7280";
-    html += '<div class="flex justify-between items-center py-2 border-b border-white/5">' +
-      '<div><span style="color:'+color+'">●</span> '+item.members+' members · Reward $'+item.pay+'</div>' +
-      '<div class="text-[10px]" style="color:'+color+'">'+(done?"CLAIMED":"LOCKED")+'</div></div>';
+    var paid = amb.includes(key);
+    var reached = teamCount >= item.members;
+    var status = paid ? "PAID" : reached ? "TARGET REACHED" : "LOCKED";
+    var color = paid ? "#86efac" : reached ? "#c4b5fd" : "#9ca3af";
+
+    rewardRow(
+      item.members + " Members",
+      "Reward $" + item.pay,
+      (teamCount / item.members) * 100,
+      status,
+      color
+    );
   });
+
+  // BUSINESS VOLUME REWARDS
+  heading("💎 Business Volume Rewards", "Successful deposit volume milestones");
 
   (RANK_REWARDS || []).forEach(function(item){
     var key = "RANK:" + item.volume;
-    var done = (u.amb||[]).includes(key) || volume >= item.volume;
-    var color = done ? "#c4b5fd" : "#6b7280";
-    html += '<div class="flex justify-between items-center py-2 border-b border-white/5">' +
-      '<div><span style="color:'+color+'">●</span> '+item.name+' · $'+item.pay+'</div>' +
-      '<div class="text-[10px]" style="color:'+color+'">'+(done?"CLAIMED":"LOCKED")+'</div></div>';
+    var paid = amb.includes(key);
+    var reached = volume >= item.volume;
+    var status = paid ? "PAID" : reached ? "TARGET REACHED" : "LOCKED";
+    var color = paid ? "#86efac" : reached ? "#c4b5fd" : "#9ca3af";
+
+    rewardRow(
+      item.name + " · $" + item.volume + " volume",
+      "Reward $" + item.pay,
+      (volume / item.volume) * 100,
+      status,
+      color
+    );
   });
 
-  list.innerHTML = html || '<div class="text-[#b7ad98]">No rewards configured</div>';
+  list.innerHTML = html;
 }
+
 function processIncomes(p){
   if(!p || !p.user || p.user === "admin") return null;
 
@@ -2409,8 +2524,9 @@ function logout(){
   pop("Signed out", "See you again");
 }
 
+
 function tab(id,btn){
-["home","deposit","withdraw","hist","ref","teamview","settings","admin","support"]
+  ["home","deposit","withdraw","hist","ref","teamview","rewards","settings","admin","support"]
     .forEach(function(x){
       el(x).classList.add("hidden");
     });
@@ -2436,7 +2552,14 @@ function tab(id,btn){
     }
     startLiveTrades();
   }
+
+  if(id === "rewards"){
+    if(typeof paintRewardTrack === "function"){
+      paintRewardTrack();
+    }
+  }
 }
+
 
 function copyAddr(){navigator.clipboard.writeText(el("dep-addr").textContent).then(function(){pop("Copied","Address copied")})}
 function copyRef(){navigator.clipboard.writeText(u.ref).then(function(){pop("Copied","Referral code copied")})}
