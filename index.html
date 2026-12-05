@@ -1286,34 +1286,22 @@ function save(p){
   };
   if(p.auth_user_id) row.auth_user_id = p.auth_user_id;
 
-  // Pehle UPDATE try karo (admin approve/reject ke liye best)
   return sb.from("users")
     .update(row)
     .eq("user_name", p.user)
-    .select("user_name")
-     .then(function(res){
+    .then(function(res){
       if(res.error){
         window._lastSaveError = res.error.message || JSON.stringify(res.error);
         console.error("UPDATE failed:", res.error);
-        try{ pop("Save Error", window._lastSaveError.slice(0,180)); }catch(e){}
+        try{ pop("Save Error", window._lastSaveError.slice(0, 180)); }catch(e){}
         return false;
       }
-      // UPDATE par error nahi = success (RLS kabhi data [] bhejta hai)
       return true;
-    }).catch(function(err){
-        if(res2.error){
-          window._lastSaveError = res2.error.message || JSON.stringify(res2.error);
-          console.error("INSERT failed:", res2.error);
-          try{ pop("Save Error", window._lastSaveError.slice(0,180)); }catch(e){}
-          return false;
-        }
-        return true;
-      });
     })
     .catch(function(err){
       window._lastSaveError = String(err && err.message ? err.message : err);
       console.error("Cloud sync error:", err);
-      try{ pop("Save Error", window._lastSaveError.slice(0,180)); }catch(e){}
+      try{ pop("Save Error", window._lastSaveError.slice(0, 180)); }catch(e){}
       return false;
     });
 }
