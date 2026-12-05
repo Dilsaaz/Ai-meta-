@@ -1291,18 +1291,16 @@ function save(p){
     .update(row)
     .eq("user_name", p.user)
     .select("user_name")
-    .then(function(res){
+     .then(function(res){
       if(res.error){
         window._lastSaveError = res.error.message || JSON.stringify(res.error);
         console.error("UPDATE failed:", res.error);
         try{ pop("Save Error", window._lastSaveError.slice(0,180)); }catch(e){}
         return false;
       }
-      if(res.data && res.data.length){
-        return true;
-      }
-      // Row nahi mili to INSERT
-      return sb.from("users").insert(row).select("user_name").then(function(res2){
+      // UPDATE par error nahi = success (RLS kabhi data [] bhejta hai)
+      return true;
+    }).catch(function(err){
         if(res2.error){
           window._lastSaveError = res2.error.message || JSON.stringify(res2.error);
           console.error("INSERT failed:", res2.error);
@@ -1410,9 +1408,9 @@ function rankOf(p){
     if(indiaDay === "Sat" || indiaDay === "Wed"){
     var offDayName = indiaDay === "Wed" ? "Wednesday" : "Saturday";
 
-    pop(
-      "No Profit Today",
-    );
+        pop("Weekly Off", offDayName + " - No trade profit today");
+    if(msg) msg.textContent = offDayName + " - Weekly Off Day";
+    return;
 
     if(msg) msg.textContent = offDayName + " - Weekly Off Day";
     return;
@@ -3298,9 +3296,12 @@ async function adWd(user, id, ok){
       return pop("Save Failed", window._lastSaveError || "Cloud save failed");
     }
 
-    if(u && u.user === user) u = await loadCloud(user) || p;
-    paint();
-    if(u && u.user === "admin") adRefresh();
+        if(u && u.user === user) u = await loadCloud(user) || p;
+    if(u && u.user === "admin"){
+      await adRefresh();
+    } else {
+      paint();
+    }
 
     pop(
       ok ? "Paid" : "Rejected",
