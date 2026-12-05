@@ -1257,10 +1257,9 @@ function save(p){
   p.lock = +(Number(p.lock) || 0).toFixed(2);
 
   localStorage.setItem("mint_" + p.user, JSON.stringify(p));
-
   if(u && u.user === p.user) u = p;
 
-  return sb.from("users").upsert({
+  var row = {
     user_name: p.user,
     email: p.email || "",
     phone: p.phone || "",
@@ -1269,40 +1268,56 @@ function save(p){
     sponsor: p.sponsor || "",
     bal: p.bal,
     profit: p.profit,
-    base: p.base || 0,
+    base: Number(p.base || 0),
     lock: p.lock || 0,
     wd_addr: p.wdAddr || "",
-    deps: p.deps || [],
-    wds: p.wds || [],
-    amb: p.amb || [],
-    next_trade: p.nextTrade || 0,
+    deps: Array.isArray(p.deps) ? p.deps : [],
+    wds: Array.isArray(p.wds) ? p.wds : [],
+    amb: Array.isArray(p.amb) ? p.amb : [],
+    next_trade: Number(p.nextTrade || 0),
     scratch_day: p.scratchDay || "",
-    last_salary: p.lastSalary || 0,
-    amb_card: p.ambCard || 0,
-    incomes: p.incomes || [],
-    salary_tier: p.salaryTier || 0,
-    salary_pay: p.salaryPay || 0,
+    last_salary: Number(p.lastSalary || 0),
+    amb_card: Number(p.ambCard || 0),
+    incomes: Array.isArray(p.incomes) ? p.incomes : [],
+    salary_tier: Number(p.salaryTier || 0),
+    salary_pay: Number(p.salaryPay || 0),
     achievement: p._achieve || null,
-    achievement_shown: p._achieveShown === true,
-    ...(p.auth_user_id ? { auth_user_id: p.auth_user_id } : {})
-  }, { onConflict: "user_name" }).then(function(res){
-    if(res.error){
-      console.error("Supabase save failed:", res.error);
-      window._lastSaveError = res.error.message || JSON.stringify(res.error);
-      try{
-        pop("Save Error", (res.error.message || JSON.stringify(res.error)).slice(0, 180));
-      }catch(e){}
+    achievement_shown: p._achieveShown === true
+  };
+  if(p.auth_user_id) row.auth_user_id = p.auth_user_id;
+
+  // Pehle UPDATE try karo (admin approve/reject ke liye best)
+  return sb.from("users")
+    .update(row)
+    .eq("user_name", p.user)
+    .select("user_name")
+    .then(function(res){
+      if(res.error){
+        window._lastSaveError = res.error.message || JSON.stringify(res.error);
+        console.error("UPDATE failed:", res.error);
+        try{ pop("Save Error", window._lastSaveError.slice(0,180)); }catch(e){}
+        return false;
+      }
+      if(res.data && res.data.length){
+        return true;
+      }
+      // Row nahi mili to INSERT
+      return sb.from("users").insert(row).select("user_name").then(function(res2){
+        if(res2.error){
+          window._lastSaveError = res2.error.message || JSON.stringify(res2.error);
+          console.error("INSERT failed:", res2.error);
+          try{ pop("Save Error", window._lastSaveError.slice(0,180)); }catch(e){}
+          return false;
+        }
+        return true;
+      });
+    })
+    .catch(function(err){
+      window._lastSaveError = String(err && err.message ? err.message : err);
+      console.error("Cloud sync error:", err);
+      try{ pop("Save Error", window._lastSaveError.slice(0,180)); }catch(e){}
       return false;
-    }
-    return true;
-  }).catch(function(err){
-    console.error("Cloud sync error:", err);
-    window._lastSaveError = String(err && err.message ? err.message : err);
-    try{
-      pop("Save Error", String(err && err.message ? err.message : err).slice(0, 180));
-    }catch(e){}
-    return false;
-  });
+    });
 }
 function all(){
   var list=[];
@@ -3243,58 +3258,60 @@ async function withdraw(){
 
 
 async function adWd(user, id, ok){
-  var p = await loadCloud(user);
-
-  if(!p || !Array.isArray(p.wds))
-    return pop("Error","Withdrawal not found");
-
-  var w = p.wds.find(function(x){
-    return String(x.id) === String(id);
-  });
-
-  if(!w || (w.st !== "PENDING" && w.status !== "PENDING"))
-    return pop("Error","Already processed or not found");
-
-  var amount = Number(w.amt || 0);
-
-  if(w.fee == null){
-    w.fee = Number((amount * 0.15).toFixed(2));
-  }
-  if(w.netAmount == null){
-    w.netAmount = Number((amount - w.fee).toFixed(2));
-  }
-
-  if(ok){
-    w.st = "PAID";
-    w.status = "PAID";
-    w.paidAt = Date.now();
-  } else {
-    if(!w.refunded){
-      p.profit = Number((Number(p.profit || 0) + amount).toFixed(2));
-      w.refunded = true;
+  try{
+    var p = await loadCloud(user);
+    if(!p || !Array.isArray(p.wds)){
+      return pop("Error", "User/withdrawal not found in cloud");
     }
-    w.st = "REJECTED";
-    w.status = "REJECTED";
-    w.rejectedAt = Date.now();
+
+    var w = p.wds.find(function(x){
+      return String(x.id) === String(id);
+    });
+
+    if(!w){
+      return pop("Error", "Withdrawal id not found");
+    }
+    if(w.st !== "PENDING" && w.status !== "PENDING"){
+      return pop("Error", "Already processed: " + (w.st || w.status));
+    }
+
+    var amount = Number(w.amt || 0);
+    if(w.fee == null) w.fee = Number((amount * 0.15).toFixed(2));
+    if(w.netAmount == null) w.netAmount = Number((amount - w.fee).toFixed(2));
+
+    if(ok){
+      w.st = "PAID";
+      w.status = "PAID";
+      w.paidAt = Date.now();
+    } else {
+      if(!w.refunded){
+        p.profit = Number((Number(p.profit || 0) + amount).toFixed(2));
+        w.refunded = true;
+      }
+      w.st = "REJECTED";
+      w.status = "REJECTED";
+      w.rejectedAt = Date.now();
+    }
+
+    var saved = await save(p);
+    if(!saved){
+      return pop("Save Failed", window._lastSaveError || "Cloud save failed");
+    }
+
+    if(u && u.user === user) u = await loadCloud(user) || p;
+    paint();
+    if(u && u.user === "admin") adRefresh();
+
+    pop(
+      ok ? "Paid" : "Rejected",
+      ok
+        ? ("Paid net $" + money(w.netAmount))
+        : ("Refunded $" + money(amount) + " to Earn")
+    );
+  }catch(err){
+    console.error("adWd error:", err);
+    pop("Error", String(err && err.message ? err.message : err).slice(0,180));
   }
-
-  var saved = await save(p);
-
-  if(!saved){
-    return pop("Save Failed", window._lastSaveError || "Unknown cloud save error");
-  }
-
-  if(u && u.user === user) u = await loadCloud(user) || p;
-
-  paint();
-  if(u && u.user === "admin") adRefresh();
-
-  pop(
-    ok ? "Paid" : "Rejected",
-    ok
-      ? "Mark paid. Payable amount: $" + money(w.netAmount)
-      : "Full withdrawal amount refunded to Earn."
-  );
 }
 function approveWd(user, id){
   adWd(user, id, true);
