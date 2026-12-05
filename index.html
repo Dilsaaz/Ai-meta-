@@ -1278,15 +1278,14 @@ function save(p){
     next_trade: p.nextTrade || 0,
     scratch_day: p.scratchDay || "",
     last_salary: p.lastSalary || 0,
-amb_card: p.ambCard || 0,
-incomes: p.incomes || [],
-salary_tier: p.salaryTier || 0,
-salary_pay: p.salaryPay || 0,
+    amb_card: p.ambCard || 0,
+    incomes: p.incomes || [],
+    salary_tier: p.salaryTier || 0,
+    salary_pay: p.salaryPay || 0,
     achievement: p._achieve || null,
-achievement_shown: p._achieveShown === true,
-...(p.auth_user_id ? { auth_user_id: p.auth_user_id } : {})
-    }, { onConflict: "user_name" }).then(function(res){
-  }).then(function(res){
+    achievement_shown: p._achieveShown === true,
+    ...(p.auth_user_id ? { auth_user_id: p.auth_user_id } : {})
+  }, { onConflict: "user_name" }).then(function(res){
     if(res.error){
       console.error("Supabase save failed:", res.error);
       try{
