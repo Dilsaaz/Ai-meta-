@@ -1285,14 +1285,21 @@ salary_pay: p.salaryPay || 0,
     achievement: p._achieve || null,
 achievement_shown: p._achieveShown === true,
 ...(p.auth_user_id ? { auth_user_id: p.auth_user_id } : {})
+    }, { onConflict: "user_name" }).then(function(res){
   }).then(function(res){
     if(res.error){
       console.error("Supabase save failed:", res.error);
+      try{
+        pop("Save Error", (res.error.message || JSON.stringify(res.error)).slice(0, 180));
+      }catch(e){}
       return false;
     }
     return true;
   }).catch(function(err){
     console.error("Cloud sync error:", err);
+    try{
+      pop("Save Error", String(err && err.message ? err.message : err).slice(0, 180));
+    }catch(e){}
     return false;
   });
 }
@@ -3235,7 +3242,7 @@ async function withdraw(){
 
 
 async function adWd(user, id, ok){
-  var p = load(user);
+  var p = await loadCloud(user);
 
   if(!p || !Array.isArray(p.wds))
     return pop("Error","Withdrawal not found");
@@ -3247,13 +3254,11 @@ async function adWd(user, id, ok){
   if(!w || (w.st !== "PENDING" && w.status !== "PENDING"))
     return pop("Error","Already processed or not found");
 
-  var oldBalance = Number(p.bal || 0);
   var amount = Number(w.amt || 0);
 
   if(w.fee == null){
     w.fee = Number((amount * 0.15).toFixed(2));
   }
-
   if(w.netAmount == null){
     w.netAmount = Number((amount - w.fee).toFixed(2));
   }
@@ -3262,20 +3267,15 @@ async function adWd(user, id, ok){
     w.st = "PAID";
     w.status = "PAID";
     w.paidAt = Date.now();
-  }else{
+  } else {
     if(!w.refunded){
-      p.profit = Number(
-        (Number(p.profit || 0) + amount).toFixed(2)
-      );
+      p.profit = Number((Number(p.profit || 0) + amount).toFixed(2));
       w.refunded = true;
     }
-
     w.st = "REJECTED";
     w.status = "REJECTED";
     w.rejectedAt = Date.now();
   }
-
-  p.bal = oldBalance;
 
   var saved = await save(p);
 
@@ -3283,9 +3283,9 @@ async function adWd(user, id, ok){
     return pop("Save Failed","Cloud update failed. Please refresh and verify before retrying.");
   }
 
-  if(u && u.user === user) u = load(user) || p;
+  if(u && u.user === user) u = await loadCloud(user) || p;
 
-    paint();
+  paint();
   if(u && u.user === "admin") adRefresh();
 
   pop(
@@ -3295,8 +3295,6 @@ async function adWd(user, id, ok){
       : "Full withdrawal amount refunded to Earn."
   );
 }
-
-
 function approveWd(user, id){
   adWd(user, id, true);
 }
