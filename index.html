@@ -1288,6 +1288,7 @@ function save(p){
   }, { onConflict: "user_name" }).then(function(res){
     if(res.error){
       console.error("Supabase save failed:", res.error);
+      window._lastSaveError = res.error.message || JSON.stringify(res.error);
       try{
         pop("Save Error", (res.error.message || JSON.stringify(res.error)).slice(0, 180));
       }catch(e){}
@@ -1296,6 +1297,7 @@ function save(p){
     return true;
   }).catch(function(err){
     console.error("Cloud sync error:", err);
+    window._lastSaveError = String(err && err.message ? err.message : err);
     try{
       pop("Save Error", String(err && err.message ? err.message : err).slice(0, 180));
     }catch(e){}
@@ -3279,7 +3281,7 @@ async function adWd(user, id, ok){
   var saved = await save(p);
 
   if(!saved){
-    return pop("Save Failed","Cloud update failed. Please refresh and verify before retrying.");
+    return pop("Save Failed", window._lastSaveError || "Unknown cloud save error");
   }
 
   if(u && u.user === user) u = await loadCloud(user) || p;
