@@ -3288,111 +3288,113 @@ async function withdraw(){
 
 
 
+
 async function adWd(user, id, ok){
   try{
-    var resLoad = await sb.from("users").select("*").eq("user_name", user).single();
+    var resLoad = await sb.from("users")
+      .select("*")
+      .eq("user_name", user)
+      .single();
+
     if(resLoad.error || !resLoad.data){
       return pop("Error", "User not found in cloud");
     }
 
     var row = resLoad.data;
     var wds = Array.isArray(row.wds) ? row.wds.slice() : [];
-    var idx = -1;
-    var w = null;
 
-    for(var i = 0; i < wds.length; i++){
-      if(String(wds[i].id) === String(id)){
-        w = Object.assign({}, wds[i]);
-        idx = i;
-        break;
-      }
+    var idx = wds.findIndex(function(x){
+      return String(x.id) === String(id);
+    });
+
+    if(idx === -1){
+      return pop("Error", "Withdrawal not found");
     }
 
-    if(!w) return pop("Error", "Withdrawal id not found");
+    var w = Object.assign({}, wds[idx]);
+
     if(w.st !== "PENDING" && w.status !== "PENDING"){
-      return pop("Error", "Already processed: " + (w.st || w.status));
+      return pop("Error", "Already processed");
     }
 
     var amount = Number(w.amt || 0);
-    if(w.fee == null) w.fee = Number((amount * 0.15).toFixed(2));
-    if(w.netAmount == null) w.netAmount = Number((amount - w.fee).toFixed(2));
-
     var newProfit = Number(row.profit || 0);
-    var refundNote = "";
+
+    if(w.fee == null){
+      w.fee = Number((amount * 0.15).toFixed(2));
+    }
+
+    if(w.netAmount == null){
+      w.netAmount = Number((amount - w.fee).toFixed(2));
+    }
+
+    var updateData = {};
 
     if(ok){
       w.st = "PAID";
       w.status = "PAID";
       w.paidAt = Date.now();
+      w.refunded = false;
       w.refundPending = false;
-    } else {
+
+      updateData.wds = wds;
+    }else{
+      // Full withdrawal amount returned to Earn
+      newProfit = Number((newProfit + amount).toFixed(2));
+
       w.st = "REJECTED";
       w.status = "REJECTED";
       w.rejectedAt = Date.now();
+      w.refunded = true;
+      w.refundPending = false;
 
-      // pehle status save karo (yeh Saturday pe bhi chalega)
-      wds[idx] = w;
-      var res1 = await sb.from("users").update({ wds: wds }).eq("user_name", user);
-      if(res1.error){
-        return pop("Save Failed", (res1.error.message || "Status update failed").slice(0, 180));
-      }
-
-      // ab profit refund try
-      if(!w.refunded){
-        var tryProfit = Number((newProfit + amount).toFixed(2));
-        var res2 = await sb.from("users").update({ profit: tryProfit }).eq("user_name", user);
-
-        if(res2.error){
-          // Saturday/Wednesday block
-          w.refundPending = true;
-          w.refunded = false;
-          wds[idx] = w;
-          await sb.from("users").update({ wds: wds }).eq("user_name", user);
-          refundNote = " Rejected. Refund $" + amount.toFixed(2) + " queued (weekly off day). Auto credit after off day.";
-        } else {
-          w.refunded = true;
-          w.refundPending = false;
-          wds[idx] = w;
-          newProfit = tryProfit;
-          await sb.from("users").update({ wds: wds }).eq("user_name", user);
-          refundNote = " Rejected. $" + amount.toFixed(2) + " refunded to Earn.";
-        }
-      }
-
-      try{
-        var local = load(user) || {};
-        local.wds = wds;
-        local.profit = newProfit;
-        localStorage.setItem("mint_" + user, JSON.stringify(local));
-      }catch(e){}
-
-      if(u && u.user === "admin") await adRefresh();
-      return pop("Rejected", refundNote || ("Refunded $" + amount.toFixed(2) + " to Earn"));
+      updateData.profit = newProfit;
+      updateData.wds = wds;
     }
 
-    // APPROVE path
     wds[idx] = w;
-    var resUp = await sb.from("users").update({ wds: wds }).eq("user_name", user);
-    if(resUp.error){
-      return pop("Save Failed", (resUp.error.message || JSON.stringify(resUp.error)).slice(0, 180));
+
+    var res = await sb.from("users")
+      .update(updateData)
+      .eq("user_name", user);
+
+    if(res.error){
+      console.error("Withdrawal update error:", res.error);
+      return pop("Save Failed", res.error.message);
     }
 
     try{
-      var local2 = load(user) || {};
-      local2.wds = wds;
-      localStorage.setItem("mint_" + user, JSON.stringify(local2));
+      var local = load(user) || {};
+      local.wds = wds;
+
+      if(!ok){
+        local.profit = newProfit;
+      }
+
+      localStorage.setItem("mint_" + user, JSON.stringify(local));
     }catch(e){}
 
-    if(u && u.user === "admin") await adRefresh();
-    pop("Paid", "Paid net $" + money(w.netAmount));
+    if(u && u.user === user){
+      u = await loadCloud(user) || u;
+      paint();
+    }
+
+    if(u && u.user === "admin"){
+      await adRefresh();
+    }
+
+    if(ok){
+      pop("Paid", "Withdrawal marked paid. Net payable: $" + money(w.netAmount));
+    }else{
+      pop("Rejected", "$" + amount.toFixed(2) + " refunded to user's Earn successfully.");
+    }
+
   }catch(err){
     console.error("adWd error:", err);
-    pop("Error", String(err && err.message ? err.message : err).slice(0, 180));
+    pop("Error", String(err.message || err).slice(0,180));
   }
 }
 
-function approveWd(user, id){ adWd(user, id, true); }
-function rejectWd(user, id){ adWd(user, id, false); }
 function approveWd(user, id){
   adWd(user, id, true);
 }
@@ -3400,6 +3402,7 @@ function approveWd(user, id){
 function rejectWd(user, id){
   adWd(user, id, false);
 }
+
   var _adUsers = [];
 async function forcePendingRefunds(){
   var list = await allCloud();
