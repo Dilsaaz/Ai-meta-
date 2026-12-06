@@ -1475,15 +1475,23 @@ function rankOf(p){
     return;
   }
 
-  var now = Date.now();
+    var now = Date.now();
 
-  if(u.nextTrade && now < u.nextTrade){
-    var left = Math.ceil((u.nextTrade-now)/1000);
+  // India date — ek din ek trade
+  var indiaDate = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(new Date()); // YYYY-MM-DD
+
+  if(u.tradeDay === indiaDate || (u.nextTrade && now < u.nextTrade)){
+    var left = u.nextTrade ? Math.max(0, Math.ceil((u.nextTrade - now)/1000)) : 0;
     var h = Math.floor(left/3600);
     var m = Math.floor((left%3600)/60);
-
-    pop("Trade Locked","Next trade available in "+h+"h "+m+"m");
-    if(msg) msg.textContent = "Next trade in "+h+"h "+m+"m";
+    pop("Trade Locked", left > 0 ? ("Next trade in " + h + "h " + m + "m") : "Already traded today. Try again tomorrow.");
+    if(msg) msg.textContent = left > 0 ? ("Next trade in " + h + "h " + m + "m") : "Already traded today";
+    if(btn){ btn.disabled = true; btn.textContent = "Trade Locked"; }
     return;
   }
 
@@ -1587,11 +1595,31 @@ u.profit = +((Number(u.profit)||0)+profit).toFixed(2);
       // Next trade tomorrow at 6 AM
       var next = new Date();
       next.setDate(next.getDate()+1);
-      next.setHours(6,0,0,0);
+           next.setHours(6,0,0,0);
       u.nextTrade = next.getTime();
+      u.tradeDay = indiaDate; // same indiaDate jo startTrade ke start pe bana tha
 
+      // 1) pehle lock save karo (profit alag)
+      var lockRes = await sb.from("users").update({
+        next_trade: u.nextTrade,
+        scratch_day: u.tradeDay
+      }).eq("user_name", u.user);
+
+      if(lockRes.error){
+        u.profit = oldProfit;
+        u.nextTrade = oldNextTrade;
+        u.tradeDay = "";
+        localStorage.setItem("mint_" + u.user, JSON.stringify(u));
+        overlay.remove();
+        btn.disabled = false;
+        btn.textContent = "Trade Now";
+        paint();
+        pop("Save Failed", "Could not lock trade. Try again.");
+        return;
+      }
+
+      // 2) phir profit + baaki save
       var saved = await save(u);
-
 if(!saved){
   u.profit = oldProfit;
   u.nextTrade = oldNextTrade;
@@ -2645,7 +2673,23 @@ function paint(){
   el("bal").textContent="$"+money(u.bal);
   el("profit").textContent="$"+money(u.profit);
   if(el("wd-earn")) el("wd-earn").textContent = "$" + money(u.profit);
-  if(el("trade-msg") && u.nextTrade && Date.now() < u.nextTrade){
+    var tbtn = el("trade-btn");
+  var indiaDateNow = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric", month: "2-digit", day: "2-digit"
+  }).format(new Date());
+  var tradeLocked = (u.tradeDay === indiaDateNow) || (u.nextTrade && Date.now() < u.nextTrade);
+
+  if(el("trade-msg") && tradeLocked){
+    var left = u.nextTrade ? Math.max(0, Math.ceil((u.nextTrade - Date.now()) / 1000)) : 0;
+    var h = Math.floor(left / 3600);
+    var m = Math.floor((left % 3600) / 60);
+    el("trade-msg").textContent = left > 0 ? ("Next trade in " + h + "h " + m + "m") : "Already traded today";
+    if(tbtn){ tbtn.disabled = true; tbtn.textContent = "Trade Locked"; }
+  } else if(el("trade-msg")){
+    el("trade-msg").textContent = "Ready to trade";
+    if(tbtn){ tbtn.disabled = false; tbtn.textContent = "Trade Now"; }
+  }
   var left = Math.ceil((u.nextTrade - Date.now()) / 1000);
   var h = Math.floor(left / 3600);
   var m = Math.floor((left % 3600) / 60);
