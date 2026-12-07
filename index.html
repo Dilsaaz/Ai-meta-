@@ -1264,6 +1264,7 @@ async function loadCloud(name){
         scratchDay: res.data.scratch_day || "",
         tradeDay: res.data.scratch_day || "",
         lastSalary: Number(res.data.last_salary || 0),
+        salaryStartedAt: Number(res.data.salary_started_at || 0),
 ambCard: Number(res.data.amb_card || 0),
 incomes: res.data.incomes || [],
 salaryTier: Number(res.data.salary_tier || 0),
@@ -1343,6 +1344,7 @@ function save(p){
     next_trade: Number(p.nextTrade || 0),
         scratch_day: p.tradeDay || p.scratchDay || "",
     last_salary: Number(p.lastSalary || 0),
+    salary_started_at: Number(p.salaryStartedAt || 0),
     amb_card: Number(p.ambCard || 0),
     incomes: Array.isArray(p.incomes) ? p.incomes : [],
     salary_tier: Number(p.salaryTier || 0),
@@ -1912,8 +1914,10 @@ try{
     : downAll(u.ref || "");
 
   teamCount = Array.isArray(teamList)
-    ? teamList.length
-    : (Number(teamList) || 0);
+  ? teamList.filter(function(member){
+      return active(member);
+    }).length
+  : (Number(teamList) || 0);
 
   if(!Number.isFinite(teamCount)) teamCount = 0;
 }catch(e){
@@ -2130,8 +2134,10 @@ function processIncomes(p){
   if(!Array.isArray(p.amb)) p.amb = [];
   if(!Array.isArray(p.incomes)) p.incomes = [];
 
-  var team = totalTeam(p);
-  var teamCount = team.length;
+var team = totalTeam(p);
+var teamCount = team.filter(function(member){
+  return active(member);
+}).length;
   var volume = businessVolume(p);
   var changed = false;
   var now = Date.now();
