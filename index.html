@@ -1342,7 +1342,7 @@ function save(p){
     wds: Array.isArray(p.wds) ? p.wds : [],
     amb: Array.isArray(p.amb) ? p.amb : [],
     next_trade: Number(p.nextTrade || 0),
-        scratch_day: p.tradeDay || p.scratchDay || "",
+    scratch_day: p.tradeDay || p.scratchDay || "",
     last_salary: Number(p.lastSalary || 0),
     salary_started_at: Number(p.salaryStartedAt || 0),
     amb_card: Number(p.ambCard || 0),
@@ -1352,43 +1352,29 @@ function save(p){
     achievement: p._achieve || null,
     achievement_shown: p._achieveShown === true
   };
+
   if(p.auth_user_id) row.auth_user_id = p.auth_user_id;
 
-  
-return sb.from("users")
-  .upsert(row, { onConflict: "user_name" })
-  .select("user_name")
-  .single()
-  .then(function(res){
-    if(res.error){
-      window._lastSaveError = res.error.message || JSON.stringify(res.error);
-      console.error("SAVE failed:", res.error);
-      try{ pop("Save Error", window._lastSaveError.slice(0, 180)); }catch(e){}
-      return false;
-    }
-    return !!res.data;
-  })
-  .catch(function(err){
-    window._lastSaveError = String(err && err.message ? err.message : err);
-    console.error("Save error:", err);
-    return false;
-  });
-
+  return sb.from("users")
+    .upsert(row, { onConflict: "user_name" })
+    .select("user_name")
+    .single()
+    .then(function(res){
       if(res.error){
         window._lastSaveError = res.error.message || JSON.stringify(res.error);
-        console.error("UPDATE failed:", res.error);
+        console.error("SAVE failed:", res.error);
         try{ pop("Save Error", window._lastSaveError.slice(0, 180)); }catch(e){}
         return false;
       }
-      return true;
+      return !!res.data;
     })
     .catch(function(err){
       window._lastSaveError = String(err && err.message ? err.message : err);
-      console.error("Cloud sync error:", err);
-      try{ pop("Save Error", window._lastSaveError.slice(0, 180)); }catch(e){}
+      console.error("Save error:", err);
       return false;
     });
 }
+
 function all(){
   var list=[];
   for(var i=0;i<localStorage.length;i++){
