@@ -1939,9 +1939,11 @@ try{
     if(salPay > 0 && lastSal > 0){
       var nextAt = lastSal + (15 * 86400000);
       var leftMs = nextAt - Date.now();
-      var salaryDate = u.salaryStartedAt
-        ? new Date(u.salaryStartedAt).toLocaleDateString("en-IN")
-        : "Not available";
+      var startedAt = Number(u.salaryStartedAt || u.lastSalary || 0);
+
+var salaryDate = startedAt
+  ? new Date(startedAt).toLocaleDateString("en-IN")
+  : "Not available";
 
       salBox.innerHTML =
         '<div class="text-3xl font-extrabold text-white">$' +
