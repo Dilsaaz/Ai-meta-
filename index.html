@@ -1354,10 +1354,26 @@ function save(p){
   };
   if(p.auth_user_id) row.auth_user_id = p.auth_user_id;
 
-  return sb.from("users")
-    .update(row)
-    .eq("user_name", p.user)
-    .then(function(res){
+  
+return sb.from("users")
+  .upsert(row, { onConflict: "user_name" })
+  .select("user_name")
+  .single()
+  .then(function(res){
+    if(res.error){
+      window._lastSaveError = res.error.message || JSON.stringify(res.error);
+      console.error("SAVE failed:", res.error);
+      try{ pop("Save Error", window._lastSaveError.slice(0, 180)); }catch(e){}
+      return false;
+    }
+    return !!res.data;
+  })
+  .catch(function(err){
+    window._lastSaveError = String(err && err.message ? err.message : err);
+    console.error("Save error:", err);
+    return false;
+  });
+
       if(res.error){
         window._lastSaveError = res.error.message || JSON.stringify(res.error);
         console.error("UPDATE failed:", res.error);
