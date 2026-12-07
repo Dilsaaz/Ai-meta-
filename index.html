@@ -1906,11 +1906,19 @@ function paintRewardTrack(){
   if(!u) return;
 
   var teamCount = 0;
-  try{
-    teamCount = (typeof totalTeam === "function")
-      ? totalTeam(u)
-      : downAll(u.ref || "").length;
-  }catch(e){ teamCount = 0; }
+try{
+  var teamList = (typeof totalTeam === "function")
+    ? totalTeam(u)
+    : downAll(u.ref || "");
+
+  teamCount = Array.isArray(teamList)
+    ? teamList.length
+    : (Number(teamList) || 0);
+
+  if(!Number.isFinite(teamCount)) teamCount = 0;
+}catch(e){
+  teamCount = 0;
+}
 
   var volume = 0;
   try{ volume = businessVolume(u) || 0; }catch(e){ volume = 0; }
@@ -2185,45 +2193,62 @@ function processIncomes(p){
     if(teamCount >= item.members) salaryTier = item;
   });
 
-  if(salaryTier){
-    var salKey = "SALARY_ACTIVE:" + salaryTier.members;
+  
+if(salaryTier){
+  var salKey = "SALARY_ACTIVE:" + salaryTier.members;
+  var newSalaryTier = !p.amb.includes(salKey);
 
-    // pehli baar is tier pe salary active
-    if(!p.amb.includes(salKey)){
-      p.amb.push(salKey);
-      p.lastSalary = now;
-      p.salaryTier = salaryTier.members;
-      p.salaryPay = salaryTier.pay;
-      changed = true;
-      newlyUnlocked.push({
-  id: salKey,
-  kind: "salary",
-  title: "Salary Activated",
-  msg: salaryTier.members + " members target complete! Salary Active: $" + salaryTier.pay + " (every 15 days to Earn)."
-});
-    }
+  if(newSalaryTier){
+    p.amb.push(salKey);
+    p.lastSalary = now;
+    p.salaryStartedAt = now;
 
-    // 15 din baad salary credit
-    if(Number(p.lastSalary || 0) && (now - Number(p.lastSalary) >= 15 * 86400000)){
-      addIncome("Salary", salaryTier.pay, salaryTier.members + " members tier");
-      p.lastSalary = now;
-      p.salaryTier = salaryTier.members;
-      p.salaryPay = salaryTier.pay;
-      var payId = "SALARY_PAY:" + salaryTier.members + ":" + new Date().toISOString().slice(0,10);
-newlyUnlocked.push({
-  id: payId,
-  kind: "salary",
-  title: "Salary Credited",
-  msg: "Salary $" + salaryTier.pay + " added to Earn."
-});
-    } else {
-      p.salaryTier = salaryTier.members;
-      p.salaryPay = salaryTier.pay;
-    }
-  } else {
-    p.salaryTier = 0;
-    p.salaryPay = 0;
+    newlyUnlocked.push({
+      id: salKey,
+      kind: "salary",
+      title: "Salary Activated",
+      msg: salaryTier.members + " members target complete! Salary Active: $" +
+        salaryTier.pay + " (every 15 days to Earn)."
+    });
+    changed = true;
   }
+
+  if(!Number(p.lastSalary || 0)){
+    p.lastSalary = now;
+    changed = true;
+  }
+
+  if(!Number(p.salaryStartedAt || 0)){
+    p.salaryStartedAt = Number(p.lastSalary) || now;
+    changed = true;
+  }
+
+  p.salaryTier = salaryTier.members;
+  p.salaryPay = salaryTier.pay;
+
+  if(now - Number(p.lastSalary) >= 15 * 86400000){
+    addIncome("Salary", salaryTier.pay,
+      salaryTier.members + " members tier");
+
+    p.lastSalary = now;
+
+    var payId = "SALARY_PAY:" + salaryTier.members + ":" +
+      new Date().toISOString().slice(0,10);
+
+    newlyUnlocked.push({
+      id: payId,
+      kind: "salary",
+      title: "Salary Credited",
+      msg: "Salary $" + salaryTier.pay + " added to Earn."
+    });
+  }
+
+  changed = true;
+}else{
+  p.salaryTier = 0;
+  p.salaryPay = 0;
+}
+
 
   // one-time popup — sirf jab pehle show na hua ho
   if(newlyUnlocked.length){
