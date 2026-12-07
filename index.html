@@ -1475,8 +1475,8 @@ function rankOf(p){
   }
   var walletBalance = Number(u.bal) || 0;
 
-  if(walletBalance < 100){
-    pop("Insufficient Balance","Minimum wallet balance $100 required");
+  if(walletBalance < 50){
+    pop("Insufficient Balance","Minimum wallet balance $50 required");
     return;
   }
 
