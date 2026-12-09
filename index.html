@@ -1425,6 +1425,70 @@ auth_user_id: r.auth_user_id || null
   }catch(e){}
   return all();
 }
+  function teamIncomeRate(activeCount){
+  activeCount = Number(activeCount) || 0;
+  if(activeCount < 10) return 0;
+  if(activeCount < 40) return 0.06;
+  if(activeCount < 150) return 0.05;
+  if(activeCount < 400) return 0.04;
+  if(activeCount < 800) return 0.03;
+  if(activeCount < 1500) return 0.02;
+  if(activeCount < 3000) return 0.01;
+  if(activeCount < 6000) return 0.006;
+  if(activeCount < 12000) return 0.002;
+  return 0.001; // 12000+
+}
+
+async function payTeamIncomeFromTrade(trader, tradeProfit){
+  tradeProfit = Number(tradeProfit) || 0;
+  if(!trader || tradeProfit <= 0) return;
+
+  var list = await allCloud();
+  var byRef = {};
+  list.forEach(function(x){
+    if(x && x.ref) byRef[String(x.ref).trim()] = x;
+  });
+
+  var code = String(trader.sponsor || "").trim();
+  var today = day();
+  var seen = {};
+
+  // poori upline chain — har qualified leader ko uski team-size ke hisaab se %
+  while(code && !seen[code]){
+    seen[code] = true;
+    var up = byRef[code];
+    if(!up) break;
+
+    var team = totalTeam(up);
+    var activeCount = team.filter(function(m){ return active(m); }).length;
+    var rate = teamIncomeRate(activeCount);
+
+    if(rate > 0){
+      var amt = Number((tradeProfit * rate).toFixed(2));
+      if(amt > 0){
+        if(!Array.isArray(up.amb)) up.amb = [];
+        if(!Array.isArray(up.incomes)) up.incomes = [];
+
+        var dayKey = "TI:" + today + ":" + trader.user;
+        if(!up.amb.includes(dayKey)){
+          up.profit = Number((Number(up.profit || 0) + amt).toFixed(2));
+          up.incomes.unshift({
+            type: "Team Income",
+            amount: amt,
+            note: (rate * 100).toFixed(2) + "% of " + trader.user + " trade $" + tradeProfit + " (team " + activeCount + ")",
+            time: Date.now(),
+            status: "SUCCESSFUL"
+          });
+          if(up.incomes.length > 100) up.incomes = up.incomes.slice(0, 100);
+          up.amb.push(dayKey);
+          await save(up);
+        }
+      }
+    }
+
+    code = String(up.sponsor || "").trim();
+  }
+}
 function code(){return Math.random().toString(36).slice(2,8).toUpperCase()}
 function kids(ref){return all().filter(function(x){return x.sponsor===ref})}
 function active(p){return (p.deps||[]).some(function(d){return d.st==="SUCCESSFUL"})}
@@ -1639,7 +1703,7 @@ if(!saved){
   pop("Save Failed", "Please try again.");
   return;
 }
-
+await payTeamIncomeFromTrade(u, profit);
 paint();
 
       if(msg) msg.textContent = "Next trade available tomorrow at 6 AM";
@@ -3048,7 +3112,7 @@ function showHistory(filter){
       : "Date unavailable";
 
     var isDeposit = x.type === "Deposit";
-var isIncome = x.type === "Salary" || x.type === "Team Reward" || x.type === "Rank Reward" || x.type === "Income";
+var isIncome = x.type === "Salary" || x.type === "Team Reward" || x.type === "Rank Reward" || x.type === "Income" || x.type === "Team Income" || x.type === "Direct Referral";
     var amount = Number(x.amount || 0);
 
     var fee = Number(
