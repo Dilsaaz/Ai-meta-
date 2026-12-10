@@ -1790,15 +1790,15 @@ function rankOf(p){
 
      // Rank-based daily profit
 var rk = rankOf(u);
-var rate = 0.014; // Rank 0 / 1 → 1.90%
-if(rk === 2) rate = 0.018;      // 2.00%
-else if(rk === 3) rate = 0.02;  // 2.30%
-else if(rk === 4) rate = 0.0215;// 2.90%
-else if(rk >= 5) rate = 0.025;  // 3.50%
+var rate = 0.019; // Rank 0 / 1 → 1.90%
+
+if(rk === 2) rate = 0.02;       // 2.00%
+else if(rk === 3) rate = 0.023; // 2.30%
+else if(rk === 4) rate = 0.029; // 2.90%
+else if(rk >= 5) rate = 0.035;  // 3.50%
 
 var profit = +(walletBalance * rate).toFixed(2);
 var pct = (rate * 100).toFixed(2);
-
 // IMPORTANT: Add reward ONLY to Earn.
 // Wallet Balance remains unchanged.
    var oldProfit = Number(u.profit) || 0;
