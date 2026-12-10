@@ -3030,24 +3030,8 @@ function paint(){
   var allTeam=u.user==="admin"?[]:downAll(u.ref);
   var act=allTeam.filter(active), ina=allTeam.filter(function(x){return !active(x)});
   el("bal").textContent="$"+money(u.bal);
-  el("profit").textContent="$"+money(// TEAM INCOME DISPLAY
-var cycleDay = teamIncomeCycleDay();
-
-var todayIncome = (u.teamIncomeDay === cycleDay)
-  ? Number(u.todayTeamIncome || 0)
-  : 0;
-
-var todayBox = el("today-team-income");
-var totalBox = el("total-team-income");
-
-if(todayBox){
-  todayBox.textContent = "$" + money(todayIncome);
-}
-
-if(totalBox){
-  totalBox.textContent = "$" + money(u.totalTeamIncome || 0);
-}
-  if(el("wd-earn")) el("wd-earn").textContent = "$" + money(u.profit);
+el("profit").textContent = "$" + money(u.profit);
+    if(el("wd-earn")) el("wd-earn").textContent = "$" + money(u.profit);
     var tbtn = el("trade-btn");
   var indiaDateNow = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
