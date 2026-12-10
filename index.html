@@ -1267,6 +1267,9 @@ async function loadCloud(name){
         salaryStartedAt: Number(res.data.salary_started_at || 0),
 ambCard: Number(res.data.amb_card || 0),
 incomes: res.data.incomes || [],
+  todayTeamIncome: Number(res.data.today_team_income || 0),
+totalTeamIncome: Number(res.data.total_team_income || 0),
+teamIncomeDay: res.data.team_income_day || "",      
 salaryTier: Number(res.data.salary_tier || 0),
 salaryPay: Number(res.data.salary_pay || 0),
 _achieve: res.data.achievement || null,
@@ -1322,6 +1325,9 @@ function save(p){
   p.bal = +(Number(p.bal) || 0).toFixed(2);
   p.profit = +(Number(p.profit) || 0).toFixed(2);
   p.lock = +(Number(p.lock) || 0).toFixed(2);
+  p.todayTeamIncome = Number(p.todayTeamIncome || 0);
+p.totalTeamIncome = Number(p.totalTeamIncome || 0);
+p.teamIncomeDay = p.teamIncomeDay || "";
 
   localStorage.setItem("mint_" + p.user, JSON.stringify(p));
   if(u && u.user === p.user) u = p;
@@ -1347,6 +1353,9 @@ function save(p){
     salary_started_at: Number(p.salaryStartedAt || 0),
     amb_card: Number(p.ambCard || 0),
     incomes: Array.isArray(p.incomes) ? p.incomes : [],
+    today_team_income: p.todayTeamIncome,
+total_team_income: p.totalTeamIncome,
+team_income_day: p.teamIncomeDay,
     salary_tier: Number(p.salaryTier || 0),
     salary_pay: Number(p.salaryPay || 0),
     achievement: p._achieve || null,
@@ -1411,6 +1420,9 @@ scratchDay: r.scratch_day || "",
        lastSalary: Number(r.last_salary || 0),
 ambCard: Number(r.amb_card || 0),
 incomes: r.incomes || [],
+  todayTeamIncome: Number(r.today_team_income || 0),
+totalTeamIncome: Number(r.total_team_income || 0),
+teamIncomeDay: r.team_income_day || "",        
 salaryTier: Number(r.salary_tier || 0),
 salaryPay: Number(r.salary_pay || 0),
       _achieve: r.achievement || null,
@@ -1424,6 +1436,23 @@ auth_user_id: r.auth_user_id || null
     }
   }catch(e){}
   return all();
+}
+  function teamIncomeCycleDay(){
+  var d = new Date(Date.now() - 6 * 60 * 60 * 1000);
+
+  var parts = new Intl.DateTimeFormat("en", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(d);
+
+  var out = {};
+  parts.forEach(function(p){
+    out[p.type] = p.value;
+  });
+
+  return out.year + "-" + out.month + "-" + out.day;
 }
   function teamIncomeRate(activeCount){
   activeCount = Number(activeCount) || 0;
@@ -1445,42 +1474,75 @@ async function payTeamIncomeFromTrade(trader, tradeProfit){
 
   var list = await allCloud();
   var byRef = {};
+
   list.forEach(function(x){
-    if(x && x.ref) byRef[String(x.ref).trim()] = x;
+    if(x && x.ref){
+      byRef[String(x.ref).trim()] = x;
+    }
   });
 
   var code = String(trader.sponsor || "").trim();
-  var today = day();
+  var cycleDay = teamIncomeCycleDay();
   var seen = {};
 
-  // poori upline chain — har qualified leader ko uski team-size ke hisaab se %
   while(code && !seen[code]){
     seen[code] = true;
+
     var up = byRef[code];
     if(!up) break;
 
     var team = totalTeam(up);
-    var activeCount = team.filter(function(m){ return active(m); }).length;
+    var activeCount = team.filter(function(m){
+      return active(m);
+    }).length;
+
     var rate = teamIncomeRate(activeCount);
+
+    if(up.teamIncomeDay !== cycleDay){
+      up.todayTeamIncome = 0;
+      up.teamIncomeDay = cycleDay;
+    }
 
     if(rate > 0){
       var amt = Number((tradeProfit * rate).toFixed(2));
+
       if(amt > 0){
         if(!Array.isArray(up.amb)) up.amb = [];
         if(!Array.isArray(up.incomes)) up.incomes = [];
 
-        var dayKey = "TI:" + today + ":" + trader.user;
+        var dayKey = "TI:" + cycleDay + ":" + trader.user;
+
         if(!up.amb.includes(dayKey)){
-          up.profit = Number((Number(up.profit || 0) + amt).toFixed(2));
+
+          up.todayTeamIncome = Number(
+            (Number(up.todayTeamIncome || 0) + amt).toFixed(2)
+          );
+
+          up.totalTeamIncome = Number(
+            (Number(up.totalTeamIncome || 0) + amt).toFixed(2)
+          );
+
+          up.profit = Number(
+            (Number(up.profit || 0) + amt).toFixed(2)
+          );
+
           up.incomes.unshift({
             type: "Team Income",
             amount: amt,
-            note: (rate * 100).toFixed(2) + "% of " + trader.user + " trade $" + tradeProfit + " (team " + activeCount + ")",
+            note: (rate * 100).toFixed(2) +
+              "% of " + trader.user +
+              " trade $" + tradeProfit +
+              " (team " + activeCount + ")",
             time: Date.now(),
             status: "SUCCESSFUL"
           });
-          if(up.incomes.length > 100) up.incomes = up.incomes.slice(0, 100);
+
+          if(up.incomes.length > 100){
+            up.incomes = up.incomes.slice(0, 100);
+          }
+
           up.amb.push(dayKey);
+
           await save(up);
         }
       }
@@ -1491,7 +1553,11 @@ async function payTeamIncomeFromTrade(trader, tradeProfit){
 }
 function code(){return Math.random().toString(36).slice(2,8).toUpperCase()}
 function kids(ref){return all().filter(function(x){return x.sponsor===ref})}
-function active(p){return (p.deps||[]).some(function(d){return d.st==="SUCCESSFUL"})}
+function active(p){
+  return (p.deps || []).some(function(d){
+    return d && (d.st === "SUCCESSFUL" || d.status === "SUCCESSFUL");
+  });
+}
 function downAll(ref){
   var out=[], q=kids(ref);
   while(q.length){var p=q.shift();out.push(p);q=q.concat(kids(p.ref))}
