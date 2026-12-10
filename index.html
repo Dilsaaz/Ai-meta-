@@ -2769,6 +2769,113 @@ function tab(id,btn){
 function copyAddr(){navigator.clipboard.writeText(el("dep-addr").textContent).then(function(){pop("Copied","Address copied")})}
 function copyRef(){navigator.clipboard.writeText(u.ref).then(function(){pop("Copied","Referral code copied")})}
 function copyLink(){navigator.clipboard.writeText(location.origin+location.pathname+"?ref="+u.ref).then(function(){pop("Copied","Link copied")})}
+  
+function teamSafeText(value){
+  return String(value == null ? "" : value).replace(/[&<>"']/g,function(ch){
+    return {
+      "&":"&amp;",
+      "<":"&lt;",
+      ">":"&gt;",
+      '"':"&quot;",
+      "'":"&#39;"
+    }[ch];
+  });
+}
+
+function setMintTeamFilter(filter){
+  window.mintTeamFilter = filter;
+  renderMintTeam();
+}
+
+function renderMintTeam(){
+  var box = el("teamview");
+  if(!box) return;
+
+  var members = window.mintTeamMembers || [];
+  var filter = window.mintTeamFilter || "ACTIVE";
+  var search = (el("mint-team-search")?.value || "").trim().toLowerCase();
+
+  var activeMembers = members.filter(function(m){ return active(m); });
+  var inactiveMembers = members.filter(function(m){ return !active(m); });
+
+  var visible = filter === "ACTIVE" ? activeMembers : inactiveMembers;
+
+  if(search){
+    visible = visible.filter(function(m){
+      return String(m.user || "").toLowerCase().includes(search);
+    });
+  }
+
+  var html =
+    '<div class="serif text-3xl mb-5">Team</div>' +
+
+    '<div class="grid grid-cols-2 gap-3 mb-6">' +
+      '<div class="rounded-2xl p-4" style="background:linear-gradient(135deg,rgba(16,185,129,.17),rgba(15,23,42,.85));border:1px solid rgba(52,211,153,.4)">' +
+        '<div class="text-sm text-emerald-300">● Active Members</div>' +
+        '<div class="text-4xl font-bold text-emerald-300 mt-2">' + activeMembers.length + '</div>' +
+      '</div>' +
+
+      '<div class="rounded-2xl p-4" style="background:linear-gradient(135deg,rgba(244,63,94,.15),rgba(15,23,42,.85));border:1px solid rgba(251,113,133,.35)">' +
+        '<div class="text-sm text-rose-300">● Inactive Members</div>' +
+        '<div class="text-4xl font-bold text-rose-300 mt-2">' + inactiveMembers.length + '</div>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="rounded-2xl p-4" style="background:linear-gradient(145deg,rgba(88,28,135,.25),rgba(20,10,35,.95));border:1px solid rgba(168,85,247,.35)">' +
+
+      '<div class="flex justify-between items-center mb-4">' +
+        '<div class="serif text-2xl">Team Members</div>' +
+        '<div class="text-sm text-purple-200">Total: ' + members.length + '</div>' +
+      '</div>' +
+
+      '<input id="mint-team-search" type="text" placeholder="Search member..." value="' + teamSafeText(search) + '" oninput="renderMintTeam()" class="w-full mb-4">' +
+
+      '<div class="grid grid-cols-2 gap-2 mb-5">' +
+        '<button onclick="setMintTeamFilter(\'ACTIVE\')" class="rounded-xl py-3 font-semibold" style="' +
+          (filter === "ACTIVE" ? "background:linear-gradient(90deg,#7c3aed,#9333ea);color:white" : "background:rgba(255,255,255,.04);color:#c4b5fd;border:1px solid rgba(168,85,247,.25)") +
+        '">🟢 Active (' + activeMembers.length + ')</button>' +
+
+        '<button onclick="setMintTeamFilter(\'INACTIVE\')" class="rounded-xl py-3 font-semibold" style="' +
+          (filter === "INACTIVE" ? "background:linear-gradient(90deg,#be123c,#e11d48);color:white" : "background:rgba(255,255,255,.04);color:#fda4af;border:1px solid rgba(251,113,133,.25)") +
+        '">🔴 Inactive (' + inactiveMembers.length + ')</button>' +
+      '</div>';
+
+  if(visible.length === 0){
+    html += '<div class="text-center py-10 text-sm text-purple-200">' +
+      (search ? "No matching members found." : "No " + filter.toLowerCase() + " members yet.") +
+    '</div>';
+  }else{
+    visible.forEach(function(m){
+      var isAct = active(m);
+      var name = teamSafeText(m.user || "Member");
+      var status = isAct ? "Active" : "Inactive";
+      var color = isAct ? "#34d399" : "#fb7185";
+      var bg = isAct ? "rgba(16,185,129,.12)" : "rgba(244,63,94,.10)";
+
+      html +=
+        '<div class="flex items-center gap-3 p-3 mb-3 rounded-2xl" style="background:rgba(255,255,255,.035);border:1px solid rgba(168,85,247,.22)">' +
+
+          '<div class="w-12 h-12 shrink-0 rounded-full flex items-center justify-center text-xl" style="background:linear-gradient(145deg,#6d28d9,#2e1065);border:1px solid rgba(192,132,252,.4)">👤</div>' +
+
+          '<div class="min-w-0 flex-1">' +
+            '<div class="font-semibold text-white break-all">' + name + '</div>' +
+            '<div class="inline-block mt-2 px-2 py-1 rounded-full text-xs font-semibold" style="background:' + bg + ';color:' + color + '">' +
+              '● ' + status +
+            '</div>' +
+          '</div>' +
+
+          '<div class="text-right shrink-0">' +
+            '<div class="font-bold text-lg" style="color:#c4a1ff">$' + money(m.bal) + '</div>' +
+            '<div class="text-xs text-gray-400">Wallet</div>' +
+          '</div>' +
+        '</div>';
+    });
+  }
+
+  html += '</div>';
+  box.innerHTML = html;
+}
+
 function paint(){
   if(!u)return;
   var allTeam=u.user==="admin"?[]:downAll(u.ref);
@@ -2848,30 +2955,12 @@ if(achBox && achMsg && u._achieve && u._achieve.id){
   if(el("set-addr"))el("set-addr").value=u.wdAddr||"";
   var mine=all().filter(function(x){return x.sponsor===u.ref});
   el("ref").innerHTML='<div class="serif text-2xl mb-2">Referral</div><div class="mb-2 text-lg gold">'+u.ref+'</div><div class="text-sm mb-3 break-all text-[#b7ad98]">'+location.origin+location.pathname+'?ref='+u.ref+'</div><button class="btn mb-2" onclick="copyRef()">Copy code</button> <button class="ghost" onclick="copyLink()">Copy link</button><div class="mt-3">Direct: <b>'+mine.length+'</b></div><div class="text-sm text-[#b7ad98] mt-1">You earn a one-time 15% direct referral reward when the referred member makes their first successful deposit and your account is active.</div>';
-  var teamHtml = '<div class="serif text-2xl mb-3">Team</div>';
-teamHtml += '<div class="grid grid-cols-2 gap-3 mb-4">';
-teamHtml += '<div class="stat"><div class="text-xs text-[#b7ad98]">Active</div><div class="text-2xl gold mt-1">'+act.length+'</div></div>';
-teamHtml += '<div class="stat"><div class="text-xs text-[#b7ad98]">Inactive</div><div class="text-2xl mt-1">'+ina.length+'</div></div>';
-teamHtml += '</div>';
+  
+window.mintTeamMembers = allTeam.slice();
+window.mintTeamFilter = "ACTIVE";
 
-if(allTeam.length === 0){
-  teamHtml += '<div class="text-sm text-[#b7ad98]">No team members yet</div>';
-} else {
-  teamHtml += '<div class="text-sm font-semibold mb-2 text-[#c4b5fd]">All Members</div>';
-  allTeam.forEach(function(m){
-    var isAct = active(m);
-    var statusColor = isAct ? "#4ade80" : "#f87171";
-    var statusText = isAct ? "Active" : "Inactive";
-    teamHtml += '<div class="py-3 px-3 mb-2 rounded-xl" style="background:rgba(167,139,250,.07);border:1px solid rgba(167,139,250,.12)">';
-    teamHtml += '<div class="flex justify-between items-center">';
-    teamHtml += '<div><div class="font-semibold text-white">'+m.user+'</div>';
-    teamHtml += '<div class="text-xs mt-1" style="color:'+statusColor+'">'+statusText+'</div></div>';
-    teamHtml += '<div class="text-right"><div class="gold font-semibold">$'+money(m.bal)+'</div>';
-    teamHtml += '<div class="text-xs text-[#b7ad98]">Wallet</div></div>';
-    teamHtml += '</div></div>';
-  });
-}
-el("teamview").innerHTML = teamHtml;
+renderMintTeam();
+
   var transactions = [];
 
 (u.deps || []).forEach(function(d){
