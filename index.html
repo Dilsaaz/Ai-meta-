@@ -1595,17 +1595,50 @@ async function payTeamIncomeFromTrade(trader, tradeProfit){
   }
 }
 function code(){return Math.random().toString(36).slice(2,8).toUpperCase()}
-function kids(ref){return all().filter(function(x){return x.sponsor===ref})}
-function active(p){
-  return (p.deps || []).some(function(d){
-    return d && (d.st === "SUCCESSFUL" || d.status === "SUCCESSFUL");
+
+function normRef(ref){
+  return String(ref || "").trim().toUpperCase();
+}
+
+function kids(ref){
+  var parent = normRef(ref);
+  if(!parent) return [];
+
+  return all().filter(function(x){
+    return x && normRef(x.sponsor) === parent;
   });
 }
+
+function active(p){
+  return Array.isArray(p && p.deps) &&
+    p.deps.some(function(d){
+      return d && (
+        d.st === "SUCCESSFUL" ||
+        d.status === "SUCCESSFUL"
+      );
+    });
+}
+
 function downAll(ref){
-  var out=[], q=kids(ref);
-  while(q.length){var p=q.shift();out.push(p);q=q.concat(kids(p.ref))}
+  var out = [];
+  var q = kids(ref);
+  var visited = {};
+
+  while(q.length){
+    var p = q.shift();
+    if(!p) continue;
+
+    var memberRef = normRef(p.ref);
+    if(!memberRef || visited[memberRef]) continue;
+
+    visited[memberRef] = true;
+    out.push(p);
+    q = q.concat(kids(memberRef));
+  }
+
   return out;
 }
+  
 function depth(ref){
   var ks=kids(ref); if(!ks.length)return 0;
   return 1+Math.max.apply(null, ks.map(function(k){return depth(k.ref)}));
@@ -1637,15 +1670,12 @@ function rankOf(p){
   }).format(new Date());
 
     if(indiaDay === "Sat" || indiaDay === "Wed"){
-    var offDayName = indiaDay === "Wed" ? "Wednesday" : "Saturday";
+  var offDayName = indiaDay === "Wed" ? "Wednesday" : "Saturday";
 
-        pop("Weekly Off", offDayName + " - No trade profit today");
-    if(msg) msg.textContent = offDayName + " - Weekly Off Day";
-    return;
-
-    if(msg) msg.textContent = offDayName + " - Weekly Off Day";
-    return;
-  }
+  pop("Weekly Off", offDayName + " - No trade profit today");
+  if(msg) msg.textContent = offDayName + " - Weekly Off Day";
+  return;
+}
   var walletBalance = Number(u.bal) || 0;
 
   if(walletBalance < 50){
@@ -1771,10 +1801,20 @@ var pct = (rate * 100).toFixed(2);
 var oldNextTrade = u.nextTrade || 0;   
 u.profit = +((Number(u.profit)||0)+profit).toFixed(2);
       // Next trade tomorrow at 6 AM
-      var next = new Date();
-      next.setDate(next.getDate()+1);
-           next.setHours(6,0,0,0);
-      u.nextTrade = next.getTime();
+      
+var next = new Date();
+
+var indiaNow = new Date(
+  new Date().toLocaleString("en-US", {
+    timeZone: "Asia/Kolkata"
+  })
+);
+
+indiaNow.setDate(indiaNow.getDate() + 1);
+indiaNow.setHours(6, 0, 0, 0);
+
+u.nextTrade = indiaNow.getTime();
+
       u.tradeDay = indiaDate; // same indiaDate jo startTrade ke start pe bana tha
 
       // 1) pehle lock save karo (profit alag)
@@ -2990,7 +3030,23 @@ function paint(){
   var allTeam=u.user==="admin"?[]:downAll(u.ref);
   var act=allTeam.filter(active), ina=allTeam.filter(function(x){return !active(x)});
   el("bal").textContent="$"+money(u.bal);
-  el("profit").textContent="$"+money(u.profit);
+  el("profit").textContent="$"+money(// TEAM INCOME DISPLAY
+var cycleDay = teamIncomeCycleDay();
+
+var todayIncome = (u.teamIncomeDay === cycleDay)
+  ? Number(u.todayTeamIncome || 0)
+  : 0;
+
+var todayBox = el("today-team-income");
+var totalBox = el("total-team-income");
+
+if(todayBox){
+  todayBox.textContent = "$" + money(todayIncome);
+}
+
+if(totalBox){
+  totalBox.textContent = "$" + money(u.totalTeamIncome || 0);
+}
   if(el("wd-earn")) el("wd-earn").textContent = "$" + money(u.profit);
     var tbtn = el("trade-btn");
   var indiaDateNow = new Intl.DateTimeFormat("en-CA", {
