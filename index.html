@@ -1497,19 +1497,23 @@ auth_user_id: r.auth_user_id || null
 
   return out.year + "-" + out.month + "-" + out.day;
 }
-  function teamIncomeRate(activeCount){
+  
+function teamIncomeRate(activeCount){
   activeCount = Number(activeCount) || 0;
+
   if(activeCount < 10) return 0;
-  if(activeCount < 40) return 0.06;
-  if(activeCount < 150) return 0.05;
-  if(activeCount < 400) return 0.04;
-  if(activeCount < 800) return 0.03;
-  if(activeCount < 1500) return 0.02;
-  if(activeCount < 3000) return 0.01;
-  if(activeCount < 6000) return 0.006;
-  if(activeCount < 12000) return 0.002;
-  return 0.001; // 12000+
+  if(activeCount < 40) return 0.09;
+  if(activeCount < 150) return 0.08;
+  if(activeCount < 400) return 0.07;
+  if(activeCount < 800) return 0.06;
+  if(activeCount < 1500) return 0.05;
+  if(activeCount < 3000) return 0.04;
+  if(activeCount < 6000) return 0.036;
+  if(activeCount < 12000) return 0.032;
+
+  return 0.031;
 }
+
 
 async function payTeamIncomeFromTrade(trader, tradeProfit){
   tradeProfit = Number(tradeProfit) || 0;
