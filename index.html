@@ -3035,7 +3035,14 @@ function paint(){
   var act=allTeam.filter(active), ina=allTeam.filter(function(x){return !active(x)});
   el("bal").textContent="$"+money(u.bal);
 el("profit").textContent = "$" + money(u.profit);
-    if(el("wd-earn")) el("wd-earn").textContent = "$" + money(u.profit);
+
+var lockedPrincipal = Number(u.lock || 0);
+var currentBalance = Number(u.bal || 0);
+var withdrawableProfit = Math.max(0, currentBalance - lockedPrincipal);
+
+if(el("wd-earn")){
+  el("wd-earn").textContent = "$" + money(withdrawableProfit);
+}
     var tbtn = el("trade-btn");
   var indiaDateNow = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
@@ -3638,6 +3645,7 @@ if(!hasSuccessfulDeposit && !p.amb.includes("REFERRAL_CHECKED")){
   }
 }
 
+
 async function withdraw(){
   if(!u) return;
 
@@ -3655,10 +3663,12 @@ async function withdraw(){
   var p = load(u.user);
   if(!p) return pop("Error","Account not found");
 
-  var profit = Number(p.profit || 0);
+  var walletBalance = Number(p.bal || 0);
+  var lockedPrincipal = Number(p.lock || 0);
+  var withdrawable = Math.max(0, walletBalance - lockedPrincipal);
 
-  if(amt > profit)
-    return pop("Error","Insufficient earnings");
+  if(amt > withdrawable)
+    return pop("Error","Insufficient withdrawable balance");
 
   var hasPending = (p.wds || []).some(function(w){
     return w.st === "PENDING" || w.status === "PENDING";
@@ -3670,7 +3680,9 @@ async function withdraw(){
   var fee = Number((amt * 0.15).toFixed(2));
   var netAmount = Number((amt - fee).toFixed(2));
 
-  p.profit = Number((profit - amt).toFixed(2));
+  // Reserve withdrawal amount from Wallet
+  p.bal = Number((walletBalance - amt).toFixed(2));
+
   if(!Array.isArray(p.wds)) p.wds = [];
 
   var id = "WD" + Date.now();
@@ -3742,7 +3754,7 @@ async function adWd(user, id, ok){
     }
 
     var amount = Number(w.amt || 0);
-    var newProfit = Number(row.profit || 0);
+    var newBalance = Number(row.bal || 0);
 
     if(w.fee == null){
       w.fee = Number((amount * 0.15).toFixed(2));
@@ -3762,9 +3774,14 @@ async function adWd(user, id, ok){
       w.refundPending = false;
 
       updateData.wds = wds;
+
     }else{
-      // Full withdrawal amount returned to Earn
-      newProfit = Number((newProfit + amount).toFixed(2));
+      // Return rejected amount to Wallet
+      if(w.refunded){
+        return pop("Error", "Withdrawal amount already refunded");
+      }
+
+      newBalance = Number((newBalance + amount).toFixed(2));
 
       w.st = "REJECTED";
       w.status = "REJECTED";
@@ -3772,11 +3789,12 @@ async function adWd(user, id, ok){
       w.refunded = true;
       w.refundPending = false;
 
-      updateData.profit = newProfit;
+      updateData.bal = newBalance;
       updateData.wds = wds;
     }
 
     wds[idx] = w;
+    updateData.wds = wds;
 
     var res = await sb.from("users")
       .update(updateData)
@@ -3792,7 +3810,7 @@ async function adWd(user, id, ok){
       local.wds = wds;
 
       if(!ok){
-        local.profit = newProfit;
+        local.bal = newBalance;
       }
 
       localStorage.setItem("mint_" + user, JSON.stringify(local));
@@ -3810,7 +3828,7 @@ async function adWd(user, id, ok){
     if(ok){
       pop("Paid", "Withdrawal marked paid. Net payable: $" + money(w.netAmount));
     }else{
-      pop("Rejected", "$" + amount.toFixed(2) + " refunded to user's Earn successfully.");
+      pop("Rejected", "$" + amount.toFixed(2) + " refunded to user's Wallet successfully.");
     }
 
   }catch(err){
@@ -3826,6 +3844,7 @@ function approveWd(user, id){
 function rejectWd(user, id){
   adWd(user, id, false);
 }
+
 
   var _adUsers = [];
 async function forcePendingRefunds(){
@@ -3900,10 +3919,13 @@ function adTab(name){
   });
 }
 
+
 function adRenderUsers(){
   var box = el("ad-users-list");
   if(!box) return;
+
   var q = (el("ad-search") && el("ad-search").value || "").toLowerCase().trim();
+
   var list = _adUsers.filter(function(p){
     if(!q) return true;
     return (p.user || "").toLowerCase().indexOf(q) >= 0 ||
@@ -3920,12 +3942,20 @@ function adRenderUsers(){
   box.innerHTML = list.map(function(p){
     var teamN = 0;
     try{ teamN = downAll(p.ref).length; }catch(e){}
+
     var actN = 0;
     try{ actN = downAll(p.ref).filter(active).length; }catch(e){}
+
+    var bal = Number(p.bal || 0);
+    var lock = Number(p.lock || 0);
+    var withdrawable = Math.max(0, bal - lock);
+
     return '<div class="py-3 border-b border-white/10 flex items-center justify-between gap-2">' +
       '<div>' +
         '<div class="font-bold text-white">' + p.user + '</div>' +
-        '<div class="text-xs text-[#b7ad98]">Bal $' + money(p.bal) + ' · Earn $' + money(p.profit) + '</div>' +
+        '<div class="text-xs text-[#b7ad98]">Wallet $' + money(bal) + ' · Locked $' + money(lock) + '</div>' +
+        '<div class="text-xs text-green-400">Withdrawable $' + money(withdrawable) + '</div>' +
+        '<div class="text-xs text-[#b7ad98]">Earn $' + money(p.profit) + '</div>' +
         '<div class="text-xs text-[#b7ad98]">Team ' + actN + '/' + teamN + ' · Ref ' + (p.ref || "-") + '</div>' +
       '</div>' +
       '<button class="btn px-3 py-1 text-xs" onclick="adOpenUser(\'' + p.user.replace(/'/g, "\\'") + '\')">Open</button>' +
@@ -3955,27 +3985,46 @@ function adRenderDeps(){
     }).join("") || '<div class="text-sm text-[#b7ad98]">No pending deposits</div>');
 }
 
+
 function adRenderWds(){
   var box = el("ad-panel-wds");
   if(!box) return;
+
   var rows = [];
+
   _adUsers.forEach(function(p){
     (p.wds || []).forEach(function(w){
       if((w.st || w.status) === "PENDING"){
-        rows.push({ user: p.user, w: w, bal: p.bal, profit: p.profit });
+        rows.push({
+          user: p.user,
+          w: w,
+          bal: p.bal,
+          lock: p.lock,
+          profit: p.profit
+        });
       }
     });
   });
+
   box.innerHTML = '<div class="serif text-xl mb-2">Pending Withdrawals</div>' +
     (rows.map(function(x){
       var amount = Number(x.w.amt || 0);
       var fee = Number(x.w.fee != null ? x.w.fee : amount * 0.15);
       var net = Number(x.w.netAmount != null ? x.w.netAmount : amount - fee);
+
+      var bal = Number(x.bal || 0);
+      var lock = Number(x.lock || 0);
+      var withdrawable = Math.max(0, bal - lock);
+
       var t = Number(x.w.time || x.w.t || 0);
       var when = t ? new Date(t).toLocaleString("en-IN") : "-";
+
       return '<div class="py-3 border-b border-white/10">' +
         '<b>' + x.user + '</b>' +
-        '<div class="text-xs text-[#b7ad98]">Wallet $' + money(x.bal) + ' · Earn $' + money(x.profit) + '</div>' +
+        '<div class="text-xs text-[#b7ad98]">Wallet $' + money(bal) + '</div>' +
+        '<div class="text-xs text-[#b7ad98]">Locked Principal $' + money(lock) + '</div>' +
+        '<div class="text-xs text-green-400">Withdrawable $' + money(withdrawable) + '</div>' +
+        '<div class="text-xs text-[#b7ad98]">Earn $' + money(x.profit) + '</div>' +
         '<div>Withdraw: $' + money(amount) + '</div>' +
         '<div class="text-xs text-[#fbbf24]">Fee: $' + money(fee) + '</div>' +
         '<div class="text-sm text-green-400">Net: $' + money(net) + '</div>' +
@@ -3986,6 +4035,7 @@ function adRenderWds(){
       '</div>';
     }).join("") || '<div class="text-sm text-[#b7ad98]">No pending withdrawals</div>');
 }
+
 
 function adOpenUser(name){
   var p = _adUsers.find(function(x){ return x.user === name; }) || load(name);
