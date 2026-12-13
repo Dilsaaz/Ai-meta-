@@ -3554,6 +3554,7 @@ async function deposit(){
 
 
 
+
 async function adDep(user, hash, ok){
   var p = await loadCloud(user);
 
@@ -3575,8 +3576,13 @@ async function adDep(user, hash, ok){
     d.st = "SUCCESSFUL";
     d.approvedAt = Date.now();
 
-    p.bal = Number((Number(p.bal || 0) + Number(d.amt || 0)).toFixed(2));
-    p.lock = Number((Number(p.lock || 0) + Number(d.amt || 0)).toFixed(2));
+    p.bal = Number(
+      (Number(p.bal || 0) + Number(d.amt || 0)).toFixed(2)
+    );
+
+    p.lock = Number(
+      (Number(p.lock || 0) + Number(d.amt || 0)).toFixed(2)
+    );
 
     if(!Array.isArray(p.amb)) p.amb = [];
 
@@ -3586,52 +3592,99 @@ async function adDep(user, hash, ok){
 
     var rewardMsg = "";
 
-    // ONE-TIME DIRECT REFERRAL: pay only the single account whose
-// referral code is stored in p.sponsor. Never walk up the upline tree.
-if(!hasSuccessfulDeposit && !p.amb.includes("REFERRAL_CHECKED")){
-  p.amb.push("REFERRAL_CHECKED");
+    // Store first successful deposit amount
+    if(!hasSuccessfulDeposit &&
+       !p.amb.some(function(x){
+         return String(x).indexOf("REFERRAL_FIRST_AMOUNT:") === 0;
+       })){
+      p.amb.push("REFERRAL_FIRST_AMOUNT:" + Number(d.amt || 0));
+    }
 
-  if(p.sponsor){
-    var sponsorCode = String(p.sponsor).trim();
+    // DIRECT REFERRAL REWARD - ALL DAYS
+    if(!p.amb.includes("REFERRAL_CHECKED")){
 
-    var sponsorUser = (await allCloud()).find(function(x){
-      return String(x.ref || "").trim() === sponsorCode;
-    });
+      var firstAmountKey = p.amb.find(function(x){
+        return String(x).indexOf("REFERRAL_FIRST_AMOUNT:") === 0;
+      });
 
-    if(sponsorUser){
-      if(!Array.isArray(sponsorUser.amb)){
-        sponsorUser.amb = [];
-      }
+      var firstAmount = firstAmountKey
+        ? Number(String(firstAmountKey).split(":")[1])
+        : 0;
 
-      var directPaidKey = "REFERRAL_PAID:" + p.ref;
+      if(!p.sponsor){
+        p.amb.push("REFERRAL_CHECKED");
+      }else{
+        var sponsorCode = String(p.sponsor).trim().toUpperCase();
 
-      if(active(sponsorUser) && !sponsorUser.amb.includes(directPaidKey)){
-        var reward = Number((Number(d.amt || 0) * 0.15).toFixed(2));
+        var members = await allCloud();
 
-        sponsorUser.profit = Number(
-          (Number(sponsorUser.profit || 0) + reward).toFixed(2)
-        );
+        var sponsorUser = members.find(function(x){
+          return String(x.ref || "").trim().toUpperCase() === sponsorCode;
+        });
 
-        sponsorUser.amb.push(directPaidKey);
-        await save(sponsorUser);
+        if(sponsorUser){
 
-        rewardMsg = " One-time 15% direct referral reward of $" + reward + " credited to the direct sponsor only.";
+          if(!Array.isArray(sponsorUser.amb)){
+            sponsorUser.amb = [];
+          }
 
-        processIncomes(sponsorUser);
+          var directPaidKey = "REFERRAL_PAID:" + p.ref;
+
+          if(sponsorUser.amb.includes(directPaidKey)){
+            p.amb.push("REFERRAL_CHECKED");
+
+          }else if(active(sponsorUser) && firstAmount > 0){
+
+            var reward = Number((firstAmount * 0.15).toFixed(2));
+
+            sponsorUser.profit = Number(
+              (Number(sponsorUser.profit || 0) + reward).toFixed(2)
+            );
+
+            sponsorUser.amb.push(directPaidKey);
+
+            var sponsorSaved = await save(sponsorUser);
+
+            if(sponsorSaved){
+              p.amb.push("REFERRAL_CHECKED");
+
+              rewardMsg =
+                " 15% Direct Referral Reward of $" +
+                reward + " credited successfully.";
+
+              processIncomes(sponsorUser);
+
+            }else{
+              rewardMsg =
+                " Direct referral reward could not be saved. It remains unchecked.";
+            }
+
+          }else{
+            // Sponsor was not active at first successful deposit
+            p.amb.push("REFERRAL_CHECKED");
+          }
+        }
+        // If sponsor lookup fails, leave unchecked for retry
       }
     }
-  }
-}
+
     await save(p);
     processIncomes(p);
     await allCloud();
 
     if(u && u.user === user) u = await loadCloud(user);
 
-        paint();
+    paint();
+
     if(u && u.user === "admin") adRefresh();
-    pop("Deposit Approved","Deposit approved successfully." + rewardMsg);
+
+    pop(
+      "Deposit Approved",
+      "Deposit approved successfully." + rewardMsg
+    );
+
   }else{
+
     d.st = "REJECTED";
     d.rejectedAt = Date.now();
 
@@ -3639,11 +3692,14 @@ if(!hasSuccessfulDeposit && !p.amb.includes("REFERRAL_CHECKED")){
 
     if(u && u.user === user) u = p;
 
-        paint();
+    paint();
+
     if(u && u.user === "admin") adRefresh();
+
     pop("Deposit Rejected","Deposit request rejected.");
   }
 }
+
 
 
 async function withdraw(){
