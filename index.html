@@ -4289,16 +4289,33 @@ async function reinvest(){
       latest.bal = Number(
   (Number(latest.bal || 0) + n).toFixed(2)
 );
-      var saved = await save(latest);
+      try {
+  var count = el("reinvest-count");
+  if(count) count.textContent = "Saving...";
 
-if(!saved){
+  var saved = await save(latest);
+
+  if(!saved){
+    reinvest.busy = false;
+    pop(
+      "Save Error",
+      window._lastSaveError || "Supabase could not save the reinvestment."
+    );
+    return;
+  }
+
+  u = latest;
+  paint();
+
+  inputEl.value = "";
   reinvest.busy = false;
-  pop("Save Error","Reinvestment could not be saved. Please try again.");
+
+} catch(err) {
+  console.error("REINVEST ERROR:", err);
+  reinvest.busy = false;
+  pop("Reinvest Error", String(err.message || err));
   return;
 }
-
-u = latest;
-paint();
       inputEl.value = "";
       reinvest.busy = false;
 
