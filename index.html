@@ -4199,7 +4199,7 @@ function verifyWdOtp(){
 
 
 
-function reinvest(){
+async function reinvest(){
   if(!u) return;
 
   if(reinvest.busy) return;
@@ -4262,7 +4262,7 @@ function reinvest(){
 
   var seconds = 5;
 
-  var timer = setInterval(function(){
+  var timer = setInterval(async function(){
     seconds--;
     var count = el("reinvest-count");
     if(count) count.textContent = seconds + "s";
@@ -4289,11 +4289,16 @@ function reinvest(){
       latest.bal = Number(
   (Number(latest.bal || 0) + n).toFixed(2)
 );
-      save(latest);
+      var saved = await save(latest);
 
-      u = load(latest.user) || latest;
-      paint();
+if(!saved){
+  reinvest.busy = false;
+  pop("Save Error","Reinvestment could not be saved. Please try again.");
+  return;
+}
 
+u = latest;
+paint();
       inputEl.value = "";
       reinvest.busy = false;
 
