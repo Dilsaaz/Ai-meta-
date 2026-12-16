@@ -1324,22 +1324,20 @@ _achieveShown: res.data.achievement_shown === true
   }catch(e){}
   return load(name);
 }
-  async function processPendingRefunds(p){
+  
+async function processPendingRefunds(p){
   if(!p || !Array.isArray(p.wds)) return p;
-
-  var indiaDay = new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata",
-    weekday: "short"
-  }).format(new Date());
-
-  // off day pe profit mat badhao
-  if(indiaDay === "Sat" || indiaDay === "Wed") return p;
 
   var changed = false;
   var profit = Number(p.profit || 0);
 
   p.wds.forEach(function(w){
-    if(w && w.refundPending && !w.refunded && (w.st === "REJECTED" || w.status === "REJECTED")){
+    if(
+      w &&
+      w.refundPending &&
+      !w.refunded &&
+      (w.st === "REJECTED" || w.status === "REJECTED")
+    ){
       profit = Number((profit + Number(w.amt || 0)).toFixed(2));
       w.refunded = true;
       w.refundPending = false;
@@ -1358,8 +1356,10 @@ _achieveShown: res.data.achievement_shown === true
     p.profit = profit;
     localStorage.setItem("mint_" + p.user, JSON.stringify(p));
   }
+
   return p;
 }
+
 
 
 function save(p){
@@ -1527,7 +1527,15 @@ function teamIncomeRate(activeCount){
 
 async function payTeamIncomeFromTrade(trader, tradeProfit){
   tradeProfit = Number(tradeProfit) || 0;
-  if(!trader || tradeProfit <= 0) return;
+if(!trader || tradeProfit <= 0) return;
+
+// Wednesday and Saturday: No Trade Team Income
+var indiaDay = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  weekday: "short"
+}).format(new Date());
+
+if(indiaDay === "Wed" || indiaDay === "Sat") return;
 
   var list = await allCloud();
   var byRef = {};
